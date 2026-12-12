@@ -1780,7 +1780,7 @@ class Enemy{
     // 选路线：Boss 走主线；其余在多线间轮流分流
     if(G){ if(type==='boss') this.route=G.routes[0];
       else { G._ri=((G._ri|0)+1); this.route=G.routes[G._ri%G.routes.length]; } }
-    this.lane0 = type==='boss' ? 0 : (Math.random()*2-1)*16;
+    this.lane0 = type==='boss' ? 0 : (Math.random()*2-1)*21;   // 路加宽后，敌人在路面上散得更开
     this.lph = Math.random()*6.28; this.lw = 0.5+Math.random();
     if(type==='boss'){ this.sumT=6; this.blinkT=5; }     // 召唤 / 短距穿越计时
     this.act=null; this.actT=0; this.alt=0;

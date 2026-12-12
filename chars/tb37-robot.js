@@ -273,7 +273,7 @@ function apply(el,o){
 window.CHARS.tb37Robot={
   name:'TB-37 机器人', nameEn:'TB-37 Robot',
   source:'tb37-robot/concept-source/page01c.jpg',
-  viewBox:[-235,-200,470,470], foot:[0,250], center:[0,-20], top:-172, flipX:0, gameH:66,
+  viewBox:[-235,-200,470,470], foot:[0,250], center:[0,-20], top:-172, flipX:0, gameH:62,
   anims:{
     idle:  {dur:3.0, frames:20},
     walk:  {dur:1.6, frames:16},

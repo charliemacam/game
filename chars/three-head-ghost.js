@@ -167,6 +167,6 @@ function apply(el,o){ const S=(e,v)=>e.setAttribute('transform',v);
 const A={ idle:{dur:2.6,frames:16}, walk:{dur:1.0,frames:12}, attack:{dur:0.7,frames:12}, die:{dur:1.5,frames:20,loop:false,hold:0.5}, hit:{dur:0.3,overlay:true} };
 for(const n of [2,1]){ A['walk'+n]={...A.walk}; A['attack'+n]={...A.attack}; }
 window.CHARS.threeHeadGhost={ name:'三头鬼', nameEn:'Three-head Ghost', source:'three-head-ghost/concept-source/page03b.jpg',
-  viewBox:[-140,-118,370,290], foot:[0,140], center:[0,20], top:-100, flipX:0, gameH:56,
+  viewBox:[-140,-118,370,290], foot:[0,140], center:[0,20], top:-100, flipX:0, gameH:52,
   anims:A, markup, bind, pose, hit, apply };
 })();

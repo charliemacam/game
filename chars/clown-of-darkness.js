@@ -154,7 +154,7 @@ function apply(el,o){ const S=(e,v)=>e.setAttribute('transform',v);
   S(el.pupil,`translate(${f1(o.eye)},0)`);
   el.shadow.setAttribute('opacity',o.alpha.toFixed(2)); }
 window.CHARS.clownOfDarkness={ name:'混沌小丑', nameEn:'Clown of Darkness', source:'clown-of-darkness/concept-source/page05a.jpg',
-  viewBox:[-200,-90,385,255], foot:[0,153], center:[0,40], top:-76, flipX:0, gameH:70,
+  viewBox:[-200,-90,385,255], foot:[0,153], center:[0,40], top:-76, flipX:0, gameH:52,
   anims:{ idle:{dur:2.8,frames:16}, walk:{dur:1.2,frames:14}, attack:{dur:1.4,frames:16}, die:{dur:1.6,frames:20,loop:false,hold:0.4}, hit:{dur:0.3,overlay:true} },
   markup, bind, pose, hit, apply };
 })();

@@ -112,7 +112,7 @@ function apply(el,o){ const S=(e,v)=>e.setAttribute('transform',v);
   const m=T([405,392]); S(el.mouth,`translate(${m}) scale(1,${o.mouth.toFixed(3)}) translate(${-m[0]},${-m[1]})`);
   const pt=`translate(0,140) scale(${o.pud.toFixed(2)},1) translate(0,-140)`; S(el.puddle,pt); S(el.puddleG,pt); }
 window.CHARS.slimeMonster={ name:'黏液怪', nameEn:'Slime Monster', source:'slime-monster/concept-source/page04c.jpg',
-  viewBox:[-195,-115,390,285], foot:[0,140], center:[0,30], top:-90, flipX:0, gameH:56,
+  viewBox:[-195,-115,390,285], foot:[0,140], center:[0,30], top:-90, flipX:0, gameH:50,
   anims:{ idle:{dur:2.4,frames:16}, walk:{dur:1.2,frames:12}, attack:{dur:1.0,frames:12}, die:{dur:1.4,frames:18,loop:false,hold:0.4}, hit:{dur:0.3,overlay:true} },
   markup, bind, pose, hit, apply };
 })();

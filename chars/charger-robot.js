@@ -102,7 +102,7 @@ function apply(el,o){ const S=(e,v)=>e.setAttribute('transform',v);
   S(el.panL,`rotate(${f1(-o.pan)} ${T([95,190])})`); S(el.panR,`rotate(${f1(o.pan)} ${T([395,190])})`);
   el.shadow.setAttribute('rx',f1(90*(0.5+0.5*o.alpha))); }
 window.CHARS.chargerRobot={ name:'大型补电机器人', nameEn:'Big Charger Robot', source:'big-charger-robot/concept-source/page04a.jpg',
-  viewBox:[-130,-260,420,420], foot:[0,150], center:[40,-30], top:-210, flipX:0, gameH:62, chargePt:[735,176].map((v,i)=>T([735,176])[i]),
+  viewBox:[-130,-260,420,420], foot:[0,150], center:[40,-30], top:-210, flipX:0, gameH:58, chargePt:[735,176].map((v,i)=>T([735,176])[i]),
   anims:{ idle:{dur:2.4,frames:16}, walk:{dur:1.2,frames:12}, attack:{dur:0.8,frames:10}, charge:{dur:0.8,frames:10}, die:{dur:1.5,frames:20,loop:false,hold:0.5}, hit:{dur:0.3,overlay:true} },
   markup, bind, pose, hit, apply };
 })();

@@ -197,7 +197,7 @@ function apply(el,o){
 window.CHARS.clownMan={
   name:'小丑怪', nameEn:'Clown-man',
   source:'clown-man/concept-source/page01d.jpg',
-  viewBox:[-245,-215,490,420], foot:[0,192], center:[0,10], top:-112, flipX:0, gameH:57,
+  viewBox:[-245,-215,490,420], foot:[0,192], center:[0,10], top:-112, flipX:0, gameH:52,
   anims:{
     idle:  {dur:2.2, frames:16},
     walk:  {dur:0.42, frames:10},

@@ -140,7 +140,7 @@ function apply(el,o){ const S=(e,v)=>e.setAttribute('transform',v);
   const fl=o.flap?Math.sin((o.fp||0)*Math.PI*2*14):1; S(el.wing,`translate(-5,-10) scale(1,${(o.flap?fl*1.6:1).toFixed(2)}) translate(5,10)`);
   el.shadow.setAttribute('opacity',o.alpha.toFixed(2)); }
 window.CHARS.pirateSkeleton={ name:'海盗骷髅僵尸鬼', nameEn:'Pirate Skeleton Zombie Ghost', source:'pirate-skeleton/concept-source/page04d.jpg',
-  viewBox:[-95,-100,235,265], foot:[0,152], center:[0,20], top:-88, flipX:0, gameH:66, faceLeft:true,
+  viewBox:[-95,-100,235,265], foot:[0,152], center:[0,20], top:-88, flipX:0, gameH:60, faceLeft:true,
   anims:{ idle:{dur:3,frames:16}, walk:{dur:1.6,frames:14}, attack:{dur:3.0,frames:30}, die:{dur:1.6,frames:20,loop:false,hold:0.4}, hit:{dur:0.3,overlay:true} },
   markup, bind, pose, hit, apply };
 })();

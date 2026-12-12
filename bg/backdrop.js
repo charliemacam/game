@@ -311,7 +311,7 @@ function ground(W,H,res,routes,pads,holes,S,N,R,marks,spread){
     stamp(cx,cy,r*1.7,(i,dx,dy)=>{ const d=Math.hypot(dx,dy)/r; if(d>1.7) return;
       Hm[i]+=(d<1?dep*(d*d-1):0)+rim*Math.exp(-Math.pow((d-1)/0.22,2))+(d>1?rim*0.3*Math.exp(-(d-1)*3):0); }); }
   for(let k=0;k<S.bo;k++){ const r=2.5+Math.pow(R(),3)*8, bx=R()*W, by=R()*H, j=((by/q)|0)*w+((bx/q)|0);
-    if(D[j]<34+r || P[j]<34+r) continue;
+    if(D[j]<38+r || P[j]<34+r) continue;
     stamp(bx,by,r,(i,dx,dy)=>{ const d=Math.hypot(dx,dy*1.2)/r; if(d<1) Hm[i]+=r*0.9*Math.sqrt(1-d*d); }); }
   // 2b. 手工地物：大陨坑、巨石（深色，表面粗糙）
   const tintK=new Float32Array(n), lakeK=new Float32Array(n);
@@ -334,7 +334,7 @@ function ground(W,H,res,routes,pads,holes,S,N,R,marks,spread){
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x, X=x*q, Y=y*q;
     const wide=(N.fbm(X/130,Y/130,6.2,3)-0.5)*12;                               // 路宽变化 ±6
     const e=D[i]-wide+(N.fbm(X/22,Y/22,4.4,3)-0.5)*12+(N.n3(X/6,Y/6,3.7)-0.5)*7+(N.n3(X/2.6,Y/2.6,1.9)-0.5)*4;
-    const m=1-sstep(19,25,e), berm=Math.exp(-Math.pow((e-27)/4.5,2))*1.5*(1-m), rt=m*Math.exp(-Math.pow((D[i]-9)/1.7,2))*0.6;
+    const m=1-sstep(23,29,e), berm=Math.exp(-Math.pow((e-31)/4.5,2))*1.5*(1-m), rt=m*Math.exp(-Math.pow((D[i]-11)/1.8,2))*0.6;   // 路面半宽约 26（2026-12 加宽，原来约 22）
     const pot=m*Math.max(0,N.n3(X/11,Y/11,5.5)-0.72)*7;                        // 坑洼
     Hm[i]=Hm[i]*(1-m)+(base[i]-0.8+(Hm[i]-base[i])*0.18)*m+berm-rt-pot; road[i]=m; rut[i]=rt;
     const pe=P[i]+(N.n3(X/8,Y/8,2.2)-0.5)*4, pm=1-sstep(19,27,pe);
@@ -398,10 +398,10 @@ function ground(W,H,res,routes,pads,holes,S,N,R,marks,spread){
   for(let i=0;i<2600;i++){ const s=0.5+R()*1.1; tg.fillStyle=R()<0.5?`rgba(0,0,0,${0.08+R()*0.14})`:`rgba(255,250,240,${0.05+R()*0.09})`; tg.fillRect(R()*128,R()*128,s,s); }
   og.save(); og.globalCompositeOperation='source-atop'; og.fillStyle=og.createPattern(tile,'repeat'); og.fillRect(0,0,W,H); og.restore();
   const stones=[]; for(let i=0;i<1400;i++) stones.push([R()*W,R()*H]);
-  for(const p of routes) walk(p,5,(x,y,dx,dy)=>{ if(R()<0.55) return; const sd=R()<0.5?-1:1, o=sd*(20+R()*12);
+  for(const p of routes) walk(p,5,(x,y,dx,dy)=>{ if(R()<0.55) return; const sd=R()<0.5?-1:1, o=sd*(24+R()*12);
     stones.push([x-dy*o+(R()-0.5)*4,y+dx*o+(R()-0.5)*4]); });                // 被推到路沿的碎石
   for(const [x,y] of stones){ if(x<0||y<0||x>=W||y>=H) continue; const xi=Math.min(w-1,(x/q)|0), yi=Math.min(h-1,(y/q)|0), j=yi*w+xi;
-    if(O[j*4+3]<200 || D[j]<15 || P[j]<24) continue;
+    if(O[j*4+3]<200 || D[j]<19 || P[j]<24) continue;
     const r=0.6+Math.pow(R(),2)*2.2, c=[O[j*4],O[j*4+1],O[j*4+2]];
     og.fillStyle='rgba(0,0,0,.35)'; og.beginPath(); og.ellipse(x+r*0.5,y+r*0.45,r*1.05,r*0.75,0,0,7); og.fill();
     og.fillStyle=rgba(mix(c,[255,255,255],0.18),1); og.beginPath(); og.ellipse(x,y,r,r*0.75,0,0,7); og.fill(); }

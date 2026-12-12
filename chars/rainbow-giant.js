@@ -209,7 +209,7 @@ function apply(el,o){
 window.CHARS.rainbowGiant={
   name:'彩虹巨人', nameEn:'Rainbow Giant',
   source:'rainbow-giant/concept-source/IMG_1754_crop.jpg',
-  viewBox:[-235,-205,470,320], foot:[0,104], center:[0,-45], top:-190, flipX:0, gameH:60,
+  viewBox:[-235,-205,470,320], foot:[0,104], center:[0,-45], top:-190, flipX:0, gameH:48,
   anims:{
     idle:  {dur:2.4, frames:20},
     walk:  {dur:0.5, frames:10},

@@ -146,7 +146,7 @@ function apply(el,o){ const S=(e,v)=>e.setAttribute('transform',v);
   el.web.setAttribute('opacity',o.web.toFixed(2)); const wc=T([520,1040]); S(el.web,`translate(${wc}) scale(${o.webS.toFixed(2)}) translate(${-wc[0]},${-wc[1]})`);
   el.shadow.setAttribute('opacity',o.alpha.toFixed(2)); }
 window.CHARS.darkSpider={ name:'黑怪蛛', nameEn:'Dark Spider', source:'dark-spider/concept-source/page05c.jpg',
-  viewBox:[-150,-70,310,235], foot:[0,152], center:[0,40], top:-60, flipX:0, gameH:54,
+  viewBox:[-150,-70,310,235], foot:[0,152], center:[0,40], top:-60, flipX:0, gameH:44,
   anims:{ idle:{dur:2.6,frames:16}, walk:{dur:0.7,frames:12}, attack:{dur:1.6,frames:16}, web:{dur:0.9,frames:12}, die:{dur:1.4,frames:18,loop:false,hold:0.4}, hit:{dur:0.3,overlay:true} },
   markup, bind, pose, hit, apply };
 })();

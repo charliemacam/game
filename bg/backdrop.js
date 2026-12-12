@@ -281,7 +281,13 @@ const SURF={
   titan:   { alb:[[206,148,86],[164,108,62]],  dark:[118,76,46],  darkK:0.3,  road:[126,82,48],  cr:[10,30],  bo:150, sun:0.58, amb:0.38, relief:12, dune:1.9, haze:[240,170,100,0.12], atm:[255,170,80,0.7], sky:'ringed' },
   volcanic:{ alb:[[76,64,58],[44,38,36]],      dark:[30,26,25],   darkK:0.4,  road:[118,104,94], cr:[30,36],  bo:440, sun:0.52, amb:0.26, relief:18, lava:1, atm:[255,95,45,0.35], sky:'redstar' },
 };
-function ground(W,H,res,routes,pads,holes,S,N,R){
+// 点到折线的距离
+function polyDist(pts,x,y){ let m=1e9; for(let i=1;i<pts.length;i++){ const ax=pts[i-1][0],ay=pts[i-1][1],bx=pts[i][0]-ax,by=pts[i][1]-ay,L=bx*bx+by*by||1;
+  const t=clamp(((x-ax)*bx+(y-ay)*by)/L,0,1); m=Math.min(m,Math.hypot(x-ax-bx*t,y-ay-by*t)); } return m; }
+// marks 地物：crater 大陨坑 {x,y,r}；rock 巨石/陨石 {x,y,r}；lake 湖（熔岩 / 冰 / 甲烷 / 玄武岩，按星球定）{x,y,r}；
+//   chasm 裂谷 {pts,w}（露出太空，路从上面过就是天然石桥）；wreck 残骸、rig 矿井架、crystals 晶簇（矢量，画在 render 里）
+function ground(W,H,res,routes,pads,holes,S,N,R,marks,spread){
+  marks=marks||[]; spread=spread||1;
   const q=2, w=Math.ceil(W/q), h=Math.ceil(H/q), n=w*h;
   // 1. 到路中心的距离场：从宽到窄描线，红色通道 = 距离（像素，2 像素一档）
   const dc=document.createElement('canvas'); dc.width=w; dc.height=h; const dg=dc.getContext('2d');
@@ -307,6 +313,21 @@ function ground(W,H,res,routes,pads,holes,S,N,R){
   for(let k=0;k<S.bo;k++){ const r=2.5+Math.pow(R(),3)*8, bx=R()*W, by=R()*H, j=((by/q)|0)*w+((bx/q)|0);
     if(D[j]<34+r || P[j]<34+r) continue;
     stamp(bx,by,r,(i,dx,dy)=>{ const d=Math.hypot(dx,dy*1.2)/r; if(d<1) Hm[i]+=r*0.9*Math.sqrt(1-d*d); }); }
+  // 2b. 手工地物：大陨坑、巨石（深色，表面粗糙）
+  const tintK=new Float32Array(n), lakeK=new Float32Array(n);
+  const lakeCol=S.lava?[255,118,32]:S.line?[150,208,242]:(S.haze&&S.dune>1.5)?[46,32,26]:[44,46,54], lakeHot=!!S.lava;
+  for(const m of marks){
+    if(m.t==='crater'){ const r=m.r, dep=r*0.3, rim=r*0.14;
+      stamp(m.x,m.y,r*1.7,(i,dx,dy)=>{ const d=Math.hypot(dx,dy)/r+(N.fbm((m.x+dx)/30,(m.y+dy)/30,6.1,3)-0.5)*0.12; if(d>1.7) return;
+        Hm[i]+=(d<1?dep*(d*d-1):0)+rim*Math.exp(-Math.pow((d-1)/0.2,2))+(d>1?rim*0.3*Math.exp(-(d-1)*3):0); }); }
+    if(m.t==='rock'){ const r=m.r;
+      stamp(m.x,m.y,r*1.25,(i,dx,dy)=>{ const X=m.x+dx, Y=m.y+dy, d=Math.hypot(dx,dy*1.1)/r+(N.fbm(X/20,Y/20,4.2,3)-0.5)*0.45; if(d>=1) return;
+        Hm[i]+=r*0.55*Math.sqrt(1-d*d)*(0.7+0.6*N.fbm(X/11,Y/11,2.7,3)); tintK[i]=Math.min(1,(1-d)*4);
+        const d0=Math.hypot(dx,dy*1.1)/r; if(d0<1) base[i]+=r*0.55*Math.sqrt(1-d0*d0); }); }   // base 也抬高：石头顶上的塔位压平在石顶，而不是挖个坑
+    if(m.t==='lake'){ const r=m.r;
+      stamp(m.x,m.y,r*1.3,(i,dx,dy)=>{ const X=m.x+dx, Y=m.y+dy, d=Math.hypot(dx,dy)/r+(N.fbm(X/26,Y/26,8.4,3)-0.5)*0.5, k=1-sstep(0.78,0.98,d); if(k<=0) return;
+        Hm[i]=Hm[i]*(1-k)+(base[i]-3)*k; lakeK[i]=Math.max(lakeK[i],k); }); }
+  }
   // 3. 路和塔位：路面随地势起伏（保留大坡、削掉小起伏），两侧土埂、两道车辙；
   //    路宽沿路变化，边缘是碎裂的粗糙边（几层不同尺度的噪声），路面留一些坑洼
   const road=new Float32Array(n), rut=new Float32Array(n), pad=new Float32Array(n);
@@ -318,6 +339,11 @@ function ground(W,H,res,routes,pads,holes,S,N,R){
     Hm[i]=Hm[i]*(1-m)+(base[i]-0.8+(Hm[i]-base[i])*0.18)*m+berm-rt-pot; road[i]=m; rut[i]=rt;
     const pe=P[i]+(N.n3(X/8,Y/8,2.2)-0.5)*4, pm=1-sstep(19,27,pe);
     Hm[i]=Hm[i]*(1-pm)+(base[i]-0.3)*pm+Math.exp(-Math.pow((pe-28)/3,2))*0.7; pad[i]=pm; }
+  // 3b. 高地塔位：压平的场地整体抬高成一块岩台（不抬路面）
+  for(const p of pads){ if(p.type!=='high') continue; const r=p.r||34;
+    stamp(p.x,p.y,r*1.3,(i,dx,dy)=>{ const X=p.x+dx, Y=p.y+dy, d=Math.hypot(dx,dy)/r+(N.fbm(X/16,Y/16,5.3,3)-0.5)*0.3;
+      Hm[i]+=10*(1-sstep(0.8,1.02,d))*(1-road[i]); }); }
+  const chasms=marks.filter(m=>m.t==='chasm'), solid=marks.filter(m=>m.t!=='chasm');   // 地物脚下都要有地面
   // 4. 光照：法线 + 朝太阳方向步进求投影
   let lx=-0.62, ly=-0.5, lz=S.sun; const ll=Math.hypot(lx,ly,lz); lx/=ll; ly/=ll; lz/=ll;
   const hl=Math.hypot(lx,ly), sx=lx/hl, sy=ly/hl, tanE=lz/hl;
@@ -339,6 +365,7 @@ function ground(W,H,res,routes,pads,holes,S,N,R){
     if(S.line){ const r=1-Math.abs(N.fbm(X/170,Y/170,6.6,5)*2-1); a=mix(a,S.line,sstep(0.935,0.985,r)*0.8); }
     if(S.spots){ const s1=N.fbm(X/80,Y/80,3.9,4), s2=N.fbm(X/110+5,Y/110,1.7,4);
       a=mix(a,[44,30,24],sstep(0.66,0.74,s1)); a=mix(a,[184,72,40],sstep(0.62,0.72,s2)*0.7); a=mix(a,[240,236,212],sstep(0.4,0.3,s2)*0.5); }
+    if(tintK[i]>0) a=mix(a,[150,96,66],tintK[i]*0.75*(1-road[i]));   // 陨石：铁锈色，和地面区分开
     a=mix(a,mix(S.road,[255,255,255],(fine-0.5)*0.12),road[i]*0.9);
     a=mix(a,mix(S.road,[255,255,255],0.1),pad[i]*0.7);
     const k=(0.9+fine*0.2)*(1-rut[i]*0.4);
@@ -349,10 +376,17 @@ function ground(W,H,res,routes,pads,holes,S,N,R){
       c=mix(c,[c[0]*0.45,c[1]*0.45,c[2]*0.45],crust*0.8);
       if(lv>0){ const hot=0.6+0.4*fine; c=mix(c,[255*hot,105*hot,25*hot],lv);
         GO[o]=255; GO[o+1]=90; GO[o+2]=20; GO[o+3]=lv*110; GI.push(i); } }
+    if(lakeK[i]>0){ const lk=lakeK[i]*(1-road[i])*(1-pad[i]), vein=1-Math.abs(N.fbm(X/38,Y/38,6.6,4)*2-1), hot=lakeHot?0.28+0.72*sstep(0.62,0.95,vein)+0.12*fine:1;   // 熔岩：暗红的壳 + 发亮的裂纹
+      c=mix(c, lakeHot?[lakeCol[0]*hot,lakeCol[1]*hot,lakeCol[2]*hot]:[lakeCol[0]*(0.55+0.5*light),lakeCol[1]*(0.55+0.5*light),lakeCol[2]*(0.55+0.5*light)], lk);
+      if(lakeHot && lk>0.4 && hot>0.6){ GO[o]=255; GO[o+1]=95; GO[o+2]=25; GO[o+3]=Math.max(GO[o+3],lk*(hot-0.5)*200); GI.push(i); } }
     if(S.haze) c=mix(c,S.haze,S.haze[3]);
     // 地面只铺在路和塔位附近，往外用噪声打乱的边缘渐渐变透明，露出后面的太空
-    const dm=Math.min(D[i],P[i]+6)+(N.fbm(X/46,Y/46,1.9,3)-0.5)*30;
-    let al=1-sstep(44,92,dm);
+    let dn=Math.min(D[i],P[i]+6); for(const m of solid) dn=Math.min(dn,Math.max(0,Math.hypot(X-m.x,Y-m.y)-m.r*1.1)+14);
+    const dm=dn+(N.fbm(X/46,Y/46,1.9,3)-0.5)*30;
+    let al=1-sstep(44*spread,92*spread,dm);
+    for(const m of chasms){ const dC=polyDist(m.pts,X,Y)+(N.fbm(X/34,Y/34,7.3,3)-0.5)*26+(N.n3(X/7,Y/7,1.1)-0.5)*5;
+      const edge=sstep(m.w*0.8,m.w*1.05,dC), rimK=0.55+0.45*sstep(m.w,m.w*1.9,dC), keep=Math.max(road[i],edge);   // 路面保留 = 天然石桥
+      const k2=road[i]>0.5?1:rimK; c=[c[0]*k2,c[1]*k2,c[2]*k2]; al=Math.min(al,keep); }
     for(const hh of holes) al=Math.min(al,sstep(52,80,Math.hypot(X-hh.x,Y-hh.y)));   // 黑洞周围是空的
     O[o]=c[0]; O[o+1]=c[1]; O[o+2]=c[2]; O[o+3]=255*al; }
   for(const i of GI) GO[i*4+3]*=O[i*4+3]/255;
@@ -431,6 +465,58 @@ function skyBody(g,W,H,routes,pads,S,N,R){
   const tilt=-0.35, pr=r*0.6; rings(g,bx,by,pr,tilt,'back',L); sphere(g,W,H,bx,by,pr,{ ...gasTex(N), light:L, tilt, atmo:[230,210,170] }); rings(g,bx,by,pr,tilt,'front',L);
 }
 
+/* ---------- 坠毁的飞船残骸：一道犁沟 + 断成两截的船身 ---------- */
+function wreck(g,x,y,r,rot){
+  g.save(); g.translate(x,y); g.rotate(rot);
+  // 犁沟和焦痕（船从 +x 方向滑过来）
+  const sk=g.createLinearGradient(r*0.3,0,r*3.2,0); sk.addColorStop(0,'rgba(20,16,14,.6)'); sk.addColorStop(1,'rgba(20,16,14,0)');
+  g.fillStyle=sk; g.beginPath(); g.moveTo(r*0.3,-r*0.3); g.lineTo(r*3.2,-r*0.1); g.lineTo(r*3.2,r*0.1); g.lineTo(r*0.3,r*0.3); g.closePath(); g.fill();
+  const sc=g.createRadialGradient(0,0,r*0.2,0,0,r*1.5); sc.addColorStop(0,'rgba(15,12,10,.55)'); sc.addColorStop(1,'rgba(15,12,10,0)');
+  g.fillStyle=sc; g.beginPath(); g.arc(0,0,r*1.5,0,7); g.fill();
+  // 影子
+  g.fillStyle='rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(r*0.12,r*0.2,r*1.05,r*0.42,0,0,7); g.fill();
+  const hull=g.createLinearGradient(0,-r*0.4,0,r*0.4); hull.addColorStop(0,'#c9ccd2'); hull.addColorStop(0.55,'#8d9199'); hull.addColorStop(1,'#565a62');
+  g.lineWidth=1.5; g.strokeStyle='#1b1e24';
+  // 尾翼
+  g.fillStyle='#b4483a'; g.beginPath(); g.moveTo(r*0.45,-r*0.25); g.lineTo(r*0.95,-r*0.72); g.lineTo(r*0.8,-r*0.2); g.closePath(); g.fill(); g.stroke();
+  // 后半截船身
+  g.fillStyle=hull; g.beginPath(); g.moveTo(r*0.12,-r*0.34); g.lineTo(r*0.85,-r*0.28); g.quadraticCurveTo(r*1.05,0,r*0.85,r*0.28); g.lineTo(r*0.18,r*0.34); g.lineTo(r*0.02,r*0.1); g.lineTo(r*0.2,-r*0.08); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle='#2a2d34'; for(const k of [-0.16,0,0.16]){ g.beginPath(); g.arc(r*0.95,r*k,r*0.07,0,7); g.fill(); }   // 推进孔
+  // 前半截（歪了一个角度，半埋）
+  g.save(); g.translate(-r*0.15,r*0.05); g.rotate(-0.38);
+  g.fillStyle=hull; g.beginPath(); g.moveTo(r*0.02,-r*0.3); g.lineTo(-r*0.5,-r*0.26); g.quadraticCurveTo(-r*1.05,0,-r*0.5,r*0.26); g.lineTo(r*0.0,r*0.3); g.lineTo(-r*0.14,r*0.06); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle='#17303f'; g.beginPath(); g.ellipse(-r*0.52,-r*0.02,r*0.16,r*0.12,0,0,7); g.fill(); g.stroke();
+  g.strokeStyle='rgba(27,30,36,.6)'; g.lineWidth=1; g.beginPath(); g.moveTo(-r*0.25,-r*0.28); g.lineTo(-r*0.25,r*0.28); g.stroke();
+  g.restore();
+  g.restore();
+}
+
+/* ---------- 矿井架：方形基座 + 桁架塔 + 顶灯 ---------- */
+function rig(g,x,y,r){
+  g.save(); g.translate(x,y);
+  g.fillStyle='rgba(0,0,0,.4)'; g.beginPath(); g.moveTo(-r*0.5,r*0.5); g.lineTo(r*0.5,r*0.5); g.lineTo(r*2.1,r*1.5); g.lineTo(r*1.6,r*1.7); g.closePath(); g.fill();   // 影子
+  g.fillStyle='#4a4f58'; g.strokeStyle='#16181d'; g.lineWidth=1.5; g.fillRect(-r*0.7,r*0.2,r*1.4,r*0.5); g.strokeRect(-r*0.7,r*0.2,r*1.4,r*0.5);
+  g.strokeStyle='#c7a248'; g.lineWidth=2.2; g.beginPath(); g.moveTo(-r*0.55,r*0.2); g.lineTo(-r*0.12,-r*1.5); g.lineTo(r*0.12,-r*1.5); g.lineTo(r*0.55,r*0.2); g.stroke();
+  g.lineWidth=1.2; g.beginPath();
+  for(let k=0;k<4;k++){ const a=k/4, b=(k+1)/4, w0=0.55-0.43*a, w1=0.55-0.43*b, y0=r*(0.2-1.7*a), y1=r*(0.2-1.7*b);
+    g.moveTo(-r*w0,y0); g.lineTo(r*w1,y1); g.moveTo(r*w0,y0); g.lineTo(-r*w1,y1); g.moveTo(-r*w1,y1); g.lineTo(r*w1,y1); }
+  g.stroke();
+  const gl=g.createRadialGradient(0,-r*1.6,0,0,-r*1.6,r*0.7); gl.addColorStop(0,'rgba(255,90,70,.95)'); gl.addColorStop(1,'rgba(255,90,70,0)');
+  g.fillStyle=gl; g.beginPath(); g.arc(0,-r*1.6,r*0.7,0,7); g.fill();
+  g.restore();
+}
+/* ---------- 晶簇：几根发光的晶柱 ---------- */
+function crystals(g,x,y,r,R){
+  g.save(); g.translate(x,y);
+  const gl=g.createRadialGradient(0,0,0,0,0,r*1.6); gl.addColorStop(0,'rgba(110,225,255,.28)'); gl.addColorStop(1,'rgba(110,225,255,0)');
+  g.fillStyle=gl; g.beginPath(); g.arc(0,0,r*1.6,0,7); g.fill();
+  const n=6; for(let i=0;i<n;i++){ const a=i/n*6.283+R()*0.6, d=r*(0.15+R()*0.6), cx=Math.cos(a)*d, cy=Math.sin(a)*d*0.7, h=r*(0.7+R()*0.9), w=r*(0.16+R()*0.1), lean=(R()-0.5)*r*0.5;
+    g.fillStyle='rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(cx+w,cy+w*0.6,w*1.5,w*0.7,0,0,7); g.fill();
+    g.fillStyle='#4fc4e8'; g.strokeStyle='#123a4a'; g.lineWidth=1; g.beginPath(); g.moveTo(cx-w,cy); g.lineTo(cx+lean,cy-h); g.lineTo(cx+w,cy); g.lineTo(cx,cy+w*0.6); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle='rgba(215,248,255,.8)'; g.beginPath(); g.moveTo(cx-w,cy); g.lineTo(cx+lean,cy-h); g.lineTo(cx-w*0.15,cy+w*0.3); g.closePath(); g.fill(); }
+  g.restore();
+}
+
 /* ---------- 主入口 ---------- */
 function render(o){
   const { W, H, res, routes } = o, theme=THEMES[o.theme]?o.theme:'space', T=THEMES[theme], holes=o.holes||[], pads=o.pads||[];
@@ -447,7 +533,9 @@ function render(o){
   skyBody(g,W,H,routes,pads,S,N,R);
   for(const h of holes) blackHole(g,h.x,h.y,20);
   // 路和附近的地貌（边缘渐变透明）
-  g.drawImage(ground(W,H,res,routes,pads,holes,S,N,R),0,0,W,H);
+  g.drawImage(ground(W,H,res,routes,pads,holes,S,N,R,o.marks,o.spread),0,0,W,H);
+  for(const m of o.marks||[]){ if(m.t==='wreck') wreck(g,m.x,m.y,m.r,m.rot||0);
+    if(m.t==='rig') rig(g,m.x,m.y,m.r); if(m.t==='crystals') crystals(g,m.x,m.y,m.r,mulberry((m.x*31+m.y)|0)); }
   bridges(g,routes);
   const vg=g.createRadialGradient(W/2,H/2,H*0.5,W/2,H/2,W*0.75);
   vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.4)');

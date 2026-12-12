@@ -121,6 +121,21 @@
   #langbtn:hover { background:#3a3320; }
   #credit { position:absolute; bottom:12px; left:0; right:0; text-align:center;
     color:#5b6675; font-size:11px; letter-spacing:.5px; }
+  #nextWave { background:#1c2430; border:1px solid #313c4c; border-radius:8px; padding:7px 8px; }
+  #nextWave .nwT { font-size:14px; color:#93a1b5; margin-bottom:5px; }
+  #nextWave .nwL { display:flex; flex-wrap:wrap; gap:4px 8px; }
+  #nextWave .nwI { display:flex; align-items:center; gap:2px; font-size:14px; color:#dfe7f2; }
+  #nextWave canvas { position:static; display:block; }
+  #skills { display:flex; gap:8px; }
+  .skill { position:relative; flex:1; overflow:hidden; background:#3a2d52; color:#fff; border:1px solid #6b55a0; border-radius:8px;
+    padding:8px 4px; font-size:14px; cursor:pointer; line-height:1.35; user-select:none; }
+  .skill.sq { background:#22463a; border-color:#3f8a6c; }
+  .skill:hover { filter:brightness(1.2); }
+  .skill.armed { border-color:#f5c451; box-shadow:0 0 0 2px rgba(245,196,81,.55) inset; }
+  .skill.cd { cursor:not-allowed; color:#8a93a3; filter:none; }
+  .skill .cdm { position:absolute; left:0; right:0; bottom:0; height:0; background:rgba(8,11,16,.72); pointer-events:none; }
+  .skill .lb { position:relative; z-index:1; pointer-events:none; }
+  .skill small { display:block; font-size:14px; opacity:.8; }
   .hint { font-size:11px; color:#6e7a8a; text-align:center; line-height:1.5; margin-top:2px; }
   #msg { position:absolute; top:14px; left:50%; transform:translateX(-50%); background:rgba(20,26,34,.92);
     border:1px solid #344256; color:#f5d08a; padding:8px 18px; border-radius:20px; font-size:13px;
@@ -317,6 +332,11 @@
       <div id="selPanel" style="display:none"></div>
       <button class="act" id="supplyAll" data-i18n="supplyAll">⚙ 全部补给（弹药+武器）</button>
       <button class="act" id="waveBtn">▶ 开始第 1 波</button>
+      <div id="nextWave"></div>
+      <div id="skills">
+        <button class="skill st" id="skStrike"><div class="cdm"></div><div class="lb"></div></button>
+        <button class="skill sq" id="skSquad"><div class="cdm"></div><div class="lb"></div></button>
+      </div>
       <p class="hint" data-i18h="sideHint"><b>点路边的建造位</b>选建筑。</p>
     </div>
 
@@ -640,19 +660,12 @@ const TKEYS=Object.keys(TOWERS);
 
 /* ---------- 敌人 ---------- */
 const ENEMIES={
-  grunt: { name:'小兵',  hp:42,  speed:46,  armor:2,  mres:0,  r:12, color:'#f0c43a', air:false, mdmg:9  },
-  runner:{ name:'奔行者',hp:28,  speed:118, armor:0,  mres:0,  r:10, color:'#8ad06a', air:false, mdmg:6  },
-  armor: { name:'重甲兵',hp:135, speed:32,  armor:13, mres:7,  r:13, color:'#8a97a6', air:false, mdmg:16 },
-  flyer: { name:'飞行兵',hp:54,  speed:82,  armor:1,  mres:6,  r:11, color:'#5fae5f', air:true,  mdmg:0  },
   boss:  { name:'魔王',  hp:4200,speed:28,  armor:20, mres:20, r:26, color:'#a14b78', air:false, mdmg:58 },
   // 特殊 BOSS（六/十二/十八关）
   bossEarth:{ name:'山岳之主',hp:5200,speed:28,armor:24,mres:18,r:28,color:'#5b8f4a', air:false, mdmg:62, special:'earth' },
   bossSpace:{ name:'虚空主宰',hp:6800,speed:30,armor:26,mres:24,r:30,color:'#7da9ff', air:false, mdmg:70, special:'space' },
   bossHell: { name:'熔狱魔神',hp:8600,speed:30,armor:30,mres:26,r:32,color:'#e0552a', air:false, mdmg:82, special:'hell'  },
   // 渐进解锁敌种
-  biter:  { name:'撕咬虫',  hp:30,  speed:64,  armor:0,  mres:0,  r:10, color:'#ffd84a', air:false, mdmg:8  },
-  speeder:{ name:'巨蛇',    hp:65,  speed:96,  armor:2,  mres:2,  r:11, color:'#5fb86a', air:false, mdmg:11 },
-  tanker: { name:'盾兵长',  hp:220, speed:26,  armor:18, mres:10, r:14, color:'#697582', air:false, mdmg:20 },
   // Charlie 原创角色（SVG 精灵动画，见 chars/）
   swamp:  { name:'沼泽怪',  hp:170, speed:36,  armor:5,  mres:6,  r:16, color:'#d9cf3a', air:false, mdmg:15, sprite:'swampTroll' },
   // 彩虹巨人：Charlie 标注 血量中·速度极快·攻击极高·护甲低
@@ -695,6 +708,23 @@ const ENEMIES={
              oneShot:3.0, physImmune:true, slimeTrail:true },
 };
 const SOLDIER_BURN=5, SOLDIER_BURN_T=2.5, LAVA_DPS=6, LAVA_LIFE=6, LAVA_EVERY=0.5, SHELL_FF=0.25;
+// 以前的简单兵种（小兵、奔行者、重甲兵、飞行兵、撕咬虫、巨蛇、盾兵长）已经去掉：
+// 波次公式里原来出它们的地方，换成 Charlie 的角色，按血量换算人数，整波总血量不变。
+const OLD_UNITS={ grunt:42, runner:28, armor:135, flyer:54, biter:30, speeder:65, tanker:220 };
+// 换算系数：一群小兵容易被炮塔溅射一起打掉，换成少量更结实、打士兵更疼的角色后，同样的总血量会难很多，所以要打折
+let OLD_EQUIV=0.8;
+const OLD_MAP={ grunt:['swamp'], runner:['rainbow'], armor:['swamp'], flyer:['clown','rainbow'], biter:['seaS','rainbow'], speeder:['rainbow'], tanker:['swamp'] };
+function replaceOld(groups,has){
+  const out=[];
+  const add=(t,n,gap)=>{ const g=out.find(x=>x.t===t); if(g){ g.n+=n; g.gap=Math.min(g.gap,gap); } else out.push({t,n,gap}); };
+  for(const g of groups){
+    if(!OLD_UNITS[g.t]){ add(g.t,g.n,g.gap); continue; }
+    const t=OLD_MAP[g.t].find(k=>!has||has(k))||'swamp';
+    const n=g.n*OLD_UNITS[g.t]*OLD_EQUIV/ENEMIES[t].hp/(ENEMIES[t].lives||1);   // 漏过去扣命多的，人数相应少一点
+    add(t,Math.max(1,Math.round(n)),Math.max(g.gap,0.6));
+  }
+  return out;
+}
 // 「连体」敌人的总血量（飞船 = 飞船 + 半飞船 + 操控怪），用来算波次血量预算
 function chainHp(t){ let h=0, k=t; while(k){ h+=ENEMIES[k].hp; k=ENEMIES[k].next; } return h; }
 // 算波次预算时，特别难对付的敌种按更高的「等效血量」计（会飞、免疫某种塔、扣命多）
@@ -721,7 +751,8 @@ const MAPS=[];
     const multi=d.routes.length>1;
     MAPS.push({ name:i>=18?bonusNames[i-18]:'', nameEn:i>=18?bonusNamesEn[i-18]:'', bonus:i>=18,
       diff:(i<3||(i>=6&&i<12&&!multi))?'mid':'hard', lives:LIVES[i]||13, fork:multi?1:0,
-      routes:d.routes, keys:d.keys||[], padN:d.n, worms:d.worms||[], holes:d.holes||[], intro:d.story||null, hp:d.hp||1, surface:d.surface });
+      routes:d.routes, keys:d.keys||[], padN:d.n, worms:d.worms||[], holes:d.holes||[], intro:d.story||null, hp:d.hp||1, surface:d.surface,
+      marks:d.marks||[], padList:d.pads||null, star:d.star||null, spread:d.spread||1 });
   });
   // ---- 无限模式：两个独立条目，不计入 LEVELS ----
   function endlessWaves(level){
@@ -751,23 +782,24 @@ const MAPS=[];
       if(i>=10 && i%3===0) groups.push({t:'wood', n:Math.ceil(i/15), gap:2});
       if(i>=12 && i%4===1) groups.push({t:'rockz', n:1, gap:3});
       if(i%10===0){ groups.push({t: i<30?'boss':(i<50?'bossSpace':'bossHell'), n:1, gap:0}); }
-      W.push({ groups, hpMul:mul });
+      W.push({ groups:replaceOld(groups), hpMul:mul });
     }
     return W;
   }
   D.endless.forEach((d,j)=>{
     MAPS.push({ name:j?'无限模式 · 困难':'无限模式 · 简单', nameEn:j?'Endless · Hard':'Endless · Easy', diff:'hard', lives:20,
       endless:true, eLevel:j+1, fork:d.routes.length>1?1:0, routes:d.routes, keys:d.keys||[], padN:d.n,
-      worms:d.worms||[], holes:d.holes||[], surface:d.surface, waves:endlessWaves(j+1) });
+      worms:d.worms||[], holes:d.holes||[], surface:d.surface, waves:endlessWaves(j+1),
+      marks:d.marks||[], padList:d.pads||null, spread:d.spread||1 });
   });
 })();
 
 // 渐进解锁敌种：每通一关多 1 种，封顶为基础 5 + 3 个变种
 // 渐进解锁：通关数达到要求后加入敌人池（与百科「解锁条件」保持一致）
-const UNLOCK={ biter:2, speeder:3, swamp:3, tanker:4, clown:5, rainbow:6, doctor:7, tb37:8, dragon:9, ship:10, ghost3:11, seaS:5, charger:8, seaD:9, wood:12, rockz:13, slime:14 };
+const UNLOCK={ clown:1, seaS:2, doctor:4, tb37:8, dragon:9, ship:10, ghost3:11, charger:8, seaD:9, wood:12, rockz:13, slime:14 };
 function enemyPool(){
   const c=clearedCount();
-  const base=['grunt','runner','armor','flyer'];          // 4 基础
+  const base=['swamp','rainbow'];                         // 一开始就有：沼泽怪、彩虹巨人
   return base.concat(Object.keys(UNLOCK).filter(k=>c>=UNLOCK[k]));
 }
 // 第 6/12/18 关的特殊 Boss
@@ -783,25 +815,28 @@ function wavesFor(mi){
   const tut=(mi===0);                       // 第 1 关是教学关：飞行兵晚出、少出
   const pool=enemyPool();
   const has=t=>pool.indexOf(t)>=0;
+  // 原来的解锁进度，只用来算每一波的总血量（保持难度不变）
+  const OLD_UNLOCK={ biter:2, speeder:3, swamp:3, tanker:4, rainbow:6 }, hasOld=t=>clearedCount()>=OLD_UNLOCK[t];
   for(let i=1;i<=12;i++){
     if(i===12){ const bt=bossFor(mi);
       const esc=[
         {t:'grunt',n:14,gap:0.4},
         {t:'armor',n:9,gap:0.65},
         {t:'flyer',n:tut?3:8,gap:0.45},
-        ...(has('biter')?[{t:'biter',n:6,gap:0.35}]:[]),
-        ...(has('speeder')?[{t:'speeder',n:5,gap:0.4}]:[]),
-        ...(has('tanker')?[{t:'tanker',n:3,gap:0.7}]:[]),
-        ...(has('swamp')?[{t:'swamp',n:4,gap:0.9}]:[]),
-        ...(has('rainbow')?[{t:'rainbow',n:2,gap:0.6}]:[]),
+        ...(hasOld('biter')?[{t:'biter',n:6,gap:0.35}]:[]),
+        ...(hasOld('speeder')?[{t:'speeder',n:5,gap:0.4}]:[]),
+        ...(hasOld('tanker')?[{t:'tanker',n:3,gap:0.7}]:[]),
+        ...(hasOld('swamp')?[{t:'swamp',n:4,gap:0.9}]:[]),
+        ...(hasOld('rainbow')?[{t:'rainbow',n:2,gap:0.6}]:[]),
       ];
+      esc.splice(0,esc.length,...replaceOld(esc,has));
       // 第二批敌种同样按护卫总血量替换：加进来后其余护卫按比例减人
       const eh=gs=>gs.reduce((s,x)=>s+x.n*chainHp(x.t),0), eh0=eh(esc);
-      if(has('clown'))  esc.push({t:'clown',n:2,gap:0.7});
+      if(has('clown') && !esc.some(x=>x.t==='clown')) esc.push({t:'clown',n:2,gap:0.7});
       if(has('doctor')) esc.push({t:'doctor',n:1,gap:1.0});
       if(has('tb37'))   esc.push({t:'tb37',n:1,gap:2.5});
       if(has('dragon')) esc.push({t:'dragon',n:2,gap:0.6});
-      const NEW2=['clown','doctor','tb37','dragon','ship','ghost3'], er=Math.max(0.3,1-eh(esc.filter(x=>NEW2.includes(x.t)))/eh0);
+      const NEW2=['doctor','tb37','dragon','ship','ghost3'], er=Math.max(0.3,1-eh(esc.filter(x=>NEW2.includes(x.t)))/eh0);
       for(const x of esc) if(!NEW2.includes(x.t)) x.n=Math.max(1,Math.round(x.n*er));
       // 护卫总数封顶：解锁的种类越多，每种来得越少（后期难在搭配，而不是数量）
       const tot=esc.reduce((s,g)=>s+g.n,0), f=Math.min(1,BOSS_ESCORT_MAX/tot);
@@ -812,25 +847,30 @@ function wavesFor(mi){
     if(i>=4) g.push({t:'armor', n:Math.ceil(i/1.5),gap:0.8});
     if(i>=(tut?6:4)) g.push({t:'flyer', n:tut?1+Math.floor(i/3):2+Math.floor(i/1.5), gap:0.5});
     // 解锁的变种从中后期掺入
-    if(i>=5 && has('biter'))   g.push({t:'biter',  n:Math.ceil(i*0.7), gap:0.35});
-    if(i>=6 && has('speeder')) g.push({t:'speeder',n:Math.ceil(i*0.5), gap:0.5});
-    if(i>=7 && has('tanker'))  g.push({t:'tanker', n:Math.ceil(i*0.3), gap:0.8});
-    if(i>=3 && has('swamp'))   g.push({t:'swamp', n:Math.ceil(i/3), gap:1.0});
-    if(i>=6 && has('rainbow')) g.push({t:'rainbow', n:1+Math.floor((i-6)/3), gap:0.9});
+    if(i>=5 && hasOld('biter'))   g.push({t:'biter',  n:Math.ceil(i*0.7), gap:0.35});
+    if(i>=6 && hasOld('speeder')) g.push({t:'speeder',n:Math.ceil(i*0.5), gap:0.5});
+    if(i>=7 && hasOld('tanker'))  g.push({t:'tanker', n:Math.ceil(i*0.3), gap:0.8});
+    if(i>=3 && hasOld('swamp'))   g.push({t:'swamp', n:Math.ceil(i/3), gap:1.0});
+    if(i>=6 && hasOld('rainbow')) g.push({t:'rainbow', n:1+Math.floor((i-6)/3), gap:0.9});
     // 第二批敌种是「替换」不是「叠加」：加进来以后按比例压低全波血量，整波总血量和原来一样
-    const hpBase=g.reduce((s,x)=>s+x.n*chainHp(x.t),0);
-    if(i>=4 && has('clown'))   g.push({t:'clown', n:Math.ceil(i/4), gap:0.7});
+    const hpBase=g.reduce((s,x)=>s+x.n*(OLD_UNITS[x.t]?OLD_UNITS[x.t]*OLD_EQUIV:chainHp(x.t)),0);
+    g.splice(0,g.length,...replaceOld(g,has));
+    if(i>=4 && has('clown') && !g.some(x=>x.t==='clown')) g.push({t:'clown', n:Math.ceil(i/4), gap:0.7});
     if(i>=5 && has('doctor'))  g.push({t:'doctor', n:1+Math.floor(i/6), gap:1.1});
     if(i>=8 && i%2===0 && has('tb37')) g.push({t:'tb37', n:1, gap:2.5});      // 博士常跟在机器人旁边给它修
     if(i>=4 && has('dragon'))  g.push({t:'dragon', n:Math.ceil(i/5), gap:0.6});
     if(i>=8 && i%4===0 && has('ship'))   g.push({t:'ship', n:1, gap:3});
     if(i>=7 && i%2===1 && has('ghost3')) g.push({t:'ghost3', n:1, gap:3});
-    if(i>=3 && has('seaS'))   g.push({t:'seaS', n:Math.ceil(i/5), gap:0.6});
+    if(i>=3 && has('seaS') && !g.some(x=>x.t==='seaS')) g.push({t:'seaS', n:Math.ceil(i/5), gap:0.6});
     if(i>=8 && i%4===0 && has('charger') && has('tb37')) g.push({t:'charger', n:1, gap:2});   // 有时跟着 TB-37 给它充电
     if(i>=6 && i%3===2 && has('seaD'))  g.push({t:'seaD', n:1, gap:2});
     if(i>=9 && i%4===3 && has('slime')) g.push({t:'slime', n:1, gap:3});
     if(i>=7 && i%3===0 && has('wood'))  g.push({t:'wood', n:1, gap:2});
     if(i>=9 && i%4===1 && has('rockz')) g.push({t:'rockz', n:1, gap:3});
+    // 本关的「主角敌人」：数量加倍（整波总血量不变，其余敌人相应变脆）
+    const star=MAPS[mi]&&MAPS[mi].star;
+    if(star && has(star)){ const x=g.find(x=>x.t===star);
+      if(x) x.n=Math.ceil(x.n*1.8)+1; else if(i>=2) g.push({t:star, n:1+Math.floor(i/3), gap:0.7}); }
     const hpAll=g.reduce((s,x)=>s+x.n*budgetHp(x.t),0);
     W.push({ groups:g, hpMul:(1+i*0.10)*k*hpBase/hpAll });
   }
@@ -855,46 +895,64 @@ MAPS.forEach(m=>{ m.worms=m.worms.map(w=>{ const ra=m.routes[w.a[0]], rb=m.route
   const da=pathLen(ra)*w.a[1], db=pathLen(rb)*w.b[1], A=pointAt(ra,da), B=pointAt(rb,db);
   return { ra:w.a[0], rb:w.b[0], da, db, ax:A.x, ay:A.y, bx:B.x, by:B.y, open:w.open, cycle:w.cycle, phase:w.phase||0 }; }); });
 
-/* ---------- 战役故事线：18 章（宇宙空间命名 + 剧情） ---------- */
+/* ---------- 战役故事线：主线 18 章 + 奖励 9 关（宇宙空间命名 + 剧情，文字要和 maps/levels.js 里的地形一致） ---------- */
 const SAGA=[
- {name:'晨曦矿带',  s:'纪元 3187。虚蚀虫群从星海深处苏醒，啃食着一个个殖民星系。\n赏金猎人公会在家园「晨曦矿带」拉响警报——猎杀，从这里开始。'},
- {name:'锈红环带',  s:'虫群顺着废弃采矿环带涌来。\n猎人们架起第一道炮线，用矿脉的金币换取每一发弹药。'},
- {name:'双生峡湾',  s:'峡湾在此分作双流，虫群兵分两路。\n守住两条航道，否则家园的灯火将一同熄灭。'},
- {name:'寂静电离层',s:'电离风暴遮蔽了所有信号。\n在死寂中，只有战鼓与炮火指引方向。'},
- {name:'蜿蜒星河',  s:'沿着蜿蜒的离子河追击，虫群再度分流。\n猎人深入无人区，矿脉愈发珍贵。'},
- {name:'熔火星核',  s:'一颗濒死恒星的核心，热浪扭曲了空间。\n虫群在此孵化，必须在它们成群前清剿。'},
- {name:'残响回廊',  s:'古老飞船的残骸组成回廊，回荡着失落文明的低语。\n猎人拾起线索：虫群的源头，在更深的虚空。'},
- {name:'幽暗星带',  s:'光无法抵达之地。猎人凭矿脉的微光与战鼓前行，\n虫潮一波猛过一波。'},
- {name:'陨石走廊',  s:'破碎行星化作致命走廊。\n每一处建造位都来之不易，算准每一枚炮弹。'},
- {name:'环带禁区',  s:'被公会标记为禁区的死亡环带，双线并涌。\n传言深处藏着虫群的「巢导体」。'},
- {name:'虚空裂隙',  s:'空间在此撕开裂隙，裂隙时开时合，成了虫洞。\n虫洞开启时，虫群会从入口直接钻到出口，绕过半条防线。守住出口！'},
- {name:'红巨星轨', s:'垂死的红巨星照亮战场，一道虫洞横穿星轨。\n虫群的精锐（重甲与飞行体）倾巢而出。'},
- {name:'寒冰光环',  s:'冰封星环下，两道虫洞轮流开合。魔王的低语第一次清晰传来。\n它在召唤，也在等待。'},
- {name:'离子风暴',  s:'狂暴的离子风暴中，双线虫潮几乎不留喘息。\n坚持住，源头已近。'},
- {name:'黑洞边境',  s:'黑洞的引力边缘吞没一切。靠近它，时间会变慢：虫群慢，炮塔也慢。\n引力潮汐不时把虫群拖回去。猎人在边境立下最后的矿场，背水一战。'},
- {name:'遗迹星系',  s:'湮灭文明的遗迹群，虫群的孵化母巢就藏于此。\n虫洞的出口正落在黑洞旁：钻过来的虫群会被时间拖慢。'},
- {name:'双子星阱', s:'两颗黑洞互相绕转，组成引力陷阱。虫群与魔王的卫队双线合击。\n终末之门已在眼前。'},
- {name:'终末之门',  s:'虚蚀魔王盘踞于终末之门之后，虫洞与黑洞守着最后的道路。\n星海赏金猎人最后的猎杀，为了所有殖民星系的灯火。'},
+ {name:'晨曦矿带',  s:'纪元 3187。虚蚀虫群从星海深处苏醒，啃食着一个个殖民星系。\n一艘勘探船坠毁在晨曦矿带的老陨坑旁，虫群顺着它犁出的沟追了过来。\n陨坑中央的石峰看得最远：猎杀，从这里开始。'},
+ {name:'锈红环带', s:'虫群顺着废弃的环形矿场涌来，井架上的警示灯还亮着。\n老陨坑中央的石峰是高地：站得高，打得远。\n小丑怪第一次露面，它有一半时间在天上飞。'},
+ {name:'双生峡湾',  s:'一道裂谷把高原劈成两半，虫群兵分两路：\n一路抄近道冲过天然石桥，一路绕远走谷口。两条路一长一短，别平均用力。'},
+ {name:'寂静电离层', s:'电离风暴遮蔽了所有信号，峡谷里只剩两块巨石和一艘沉默的残骸。\n路在巨石之间蜿蜒，入口旁的石顶是高地。\n小海魔成群钻出来：别让它们活到变身。'},
+ {name:'蜿蜒星河', s:'两条干涸的河谷汇成一条，然后绕着大陨坑转了半圈。\n守入口要分兵，守汇合口要扛住双倍的压力；陨坑中央的石峰是高地，看得住合流之后的弯道。\n怪物博士跟在队伍里给同伴加血，先打它。'},
+ {name:'熔火星核', s:'星核表面到处是熔岩湖，路绕着它们一圈圈收紧，直通矿站。\n内圈有两处高地，矿脉就在门口。\n山岳之主正沿着漩涡走来。'},
+ {name:'残响回廊', s:'古老的飞船断成两截，船身之间留下两条走廊：\n上廊完整而曲折，下廊是撞出来的近道，彩虹巨人最爱抄近道。\n残骸里的线索指向更深的虚空。'},
+ {name:'幽暗星带', s:'光到不了的冰原上，路打了个 8 字，从桥上跨过自己。\n交叉口四面都是路，是火力最密的地方；晶簇旁的矿脉能省下一半弹药钱。'},
+ {name:'陨石走廊',  s:'陨石雨砸断了补给线，路只能在巨石之间绕行。\n能站人的平地只剩七块，其中两块在陨石顶上，看得很远。'},
+ {name:'环带禁区', s:'公会标记的禁区。路在冰湖前分岔：外环绕远，内线又短又险。\n冰湖南边的岩台是高地。\n火焰龙来了：它不怕火，最怕冰霜塔。'},
+ {name:'虚空裂隙', s:'空间在此撕开裂隙，裂隙时开时合，成了虫洞。\n虫洞开启时，虫群会从入口直接钻到出口，绕过半条防线。守住出口！\n甲烷湖对岸，飞船第一次出现在天上：炮塔和士兵都够不着它。'},
+ {name:'红巨星轨', s:'垂死的红巨星照着一条大圆轨道，虫洞横穿圆心，把轨道切成两半。\n圆心的陨坑和东边的巨石顶是两处高地。\n虚空主宰亲自押阵。'},
+ {name:'寒冰光环', s:'冰封星环下有两个冰湖，路绕着它们各打一个圈。\n每个圈都有一道虫洞捷径，两道虫洞轮流开合。\n海之魔会隔着老远朝士兵扔尖刺。'},
+ {name:'离子风暴', s:'离子风暴里，两条路像麻花一样拧在一起，步子却不一样大。\n交叉口是必争之地。\n石尸走得慢，一巴掌一个士兵，漏过去要扣五条命。'},
+ {name:'黑洞边境', s:'黑洞的引力边缘吞没一切。靠近它，时间会变慢：虫群慢，炮塔也慢。\n引力潮汐不时把虫群拖回去。能造塔的地方只有十处，圈外的远程塔最划算。\n黏液怪刀枪不入，只怕魔法。'},
+ {name:'遗迹星系', s:'湮灭文明的遗迹之间，躺着一艘更古老的残骸。\n虫洞的出口正落在黑洞旁：钻过来的虫群会被时间拖慢，正好设伏。\n三头鬼走过的地方会留下熔岩。'},
+ {name:'双子星阱', s:'两颗黑洞互相绕转。两条路各绕一个，一条宽一条窄，中途还要交叉一次。\n黑洞之间的夹缝两边都够得着。\n终末之门已在眼前。'},
+ {name:'终末之门', s:'虚蚀魔王盘踞在终末之门之后。两个入口经虫洞互相串通，黑洞守在门前。\n巨石顶上有一处高地，最后一段螺旋是最后的防线。\n这是最后的猎杀，为了所有殖民星系的灯火。'},
+ {name:'极光之穹', s:'魔王倒下之后，极光第一次照亮冰原。\n残余的虫群沿着一条弹簧似的路连打几个圈；圈与圈之间的塔位能打到三四段路。'},
+ {name:'极光迷宫', s:'极光下的折返迷宫有两个入口，一个在左，一个在下。\n两路在窄道前合流，冰湖和晶簇是迷宫里仅有的路标。'},
+ {name:'极光要塞', s:'三路残兵从左、上、下汇向中央要塞。\n下面那一路绕了个弯，来得最晚。要塞前的高地是全图最要紧的位置。'},
+ {name:'星渊回响 I', s:'双臂星系的旋臂上，路一圈圈转进中心，又从另一条旋臂转出来。\n三对虫洞在相邻的旋臂之间轮流开启。'},
+ {name:'星渊回响 II', s:'8 字路的一个圈套着黑洞。圈里的塔位看着好，其实塔也会变慢。\n木兽刀枪不入，只有魔法和火伤得了它。'},
+ {name:'星渊回响 III', s:'两条通道一直一弯，虫洞把敌人从这一条甩到那一条。\n别以为守住了一边：下一刻它们就出现在另一边。'},
+ {name:'终焉之门 I', s:'终焉之门外，两个黑洞夹着一条蛇形路，中间还有一道虫洞。\n北边巨石顶的高地在时间膨胀圈外，不受影响。'},
+ {name:'终焉之门 II', s:'三个入口围着中央黑洞打转，最后一起冲向右边的大门。\n南路绕得最远。石尸又来了，别让它走到头。'},
+ {name:'终焉之门 III', s:'终极一关：分岔、虫洞、黑洞全都有。\n两条路一上一下，并不对称。守住这里，星海才算真的安静下来。'},
 ];
 const SAGA_EN=[
- {name:'Dawnlight Belt', s:'Era 3187. The Void Blight swarm stirs from the deep void, devouring colony systems.\nThe Bounty Hunters’ Guild sounds the alarm at the home belt — the hunt begins here.'},
- {name:'Rustred Ring',   s:'The swarm pours in along an abandoned mining ring.\nThe hunters raise their first gun-line, trading ore credits for every single round.'},
- {name:'Twin Fjord',     s:'The fjord splits into two streams here; the swarm divides in two.\nHold both lanes, or the home lights go dark together.'},
- {name:'Silent Ionosphere', s:'An ion storm blots out every signal.\nIn the dead silence, only war-drums and gunfire point the way.'},
- {name:'Winding Star-River', s:'Chasing along the winding ion river, the swarm divides once more.\nThe hunter pushes into no-man’s space; ore grows ever more precious.'},
- {name:'Molten Core',    s:'The core of a dying star, where heat warps space itself.\nThe swarm breeds here — clear it before they mass.'},
- {name:'Echo Gallery',   s:'The wreck of an ancient ship forms a gallery of a lost civilisation’s whispers.\nThe hunter finds a clue: the swarm’s source lies deeper in the void.'},
- {name:'Gloomstar Belt', s:'A place light cannot reach. The hunter advances by faint ore-glow and drums,\neach wave fiercer than the last.'},
- {name:'Meteor Corridor',s:'Shattered planets become a deadly corridor.\nEvery build pad is hard-won — count each shell.'},
- {name:'Forbidden Ring', s:'A death-ring the Guild marked off-limits, twin lanes surging.\nRumour says the swarm’s hive-conductor lies deep within.'},
- {name:'Void Rift',      s:'Space tears open here; the rift pulses open and shut, a wormhole.\nWhile open, the swarm slips from its mouth to its exit and skips half the defence. Hold the exit!'},
- {name:'Red Giant Orbit',s:'A dying red giant lights the battlefield, a wormhole cutting across its orbit.\nThe swarm’s elite, armoured and airborne, pour out in force.'},
- {name:'Frostlight Halo',s:'Beneath the frozen star-ring two wormholes open in turn, and the Overlord’s whisper comes clear at last.\nIt is summoning, and waiting.'},
- {name:'Ion Storm',      s:'In the raging ion storm, twin swarm-tides leave barely a breath.\nHold fast — the source is near.'},
- {name:'Black Hole Frontier', s:'Gravity’s edge devours all. Near it time slows: the swarm crawls, and so do the guns.\nGravity tides drag the swarm back. The hunter raises a final rig here, backs to the wall.'},
- {name:'Relic Galaxy',   s:'The ruins of an annihilated civilisation hide the swarm’s breeding hive.\nA wormhole’s exit opens beside a black hole: whatever comes through is dragged into slow time.'},
- {name:'Twin Star Trap', s:'Two black holes circle each other in a gravity trap; swarm and Overlord’s guard strike two lanes.\nThe Final Gate is in sight.'},
- {name:'The Final Gate', s:'The Void Overlord broods beyond the Final Gate, wormholes and a black hole guarding the last road.\nThe deep-space hunter’s last hunt, for the lights of every colony.'},
+ {name:'Dawnlight Belt', s:'Era 3187. The Void Blight swarm stirs from the deep void, devouring colony systems.\nA survey ship has crashed beside the old crater of the Dawnlight Belt, and the swarm follows the furrow it ploughed.\nThe peak in the middle of the crater sees the farthest: the hunt begins here.'},
+ {name:'Rustred Ring', s:'The swarm pours in along an abandoned ring mine; the warning light on the derrick is still on.\nThe peak inside the old crater is high ground: stand tall, shoot far.\nThe Clown Man shows up for the first time, and it spends half its time in the air.'},
+ {name:'Twin Fjord',     s:'A rift splits the plateau in two, and so does the swarm:\none column rushes the natural rock bridge, the other takes the long way round the canyon mouth. One road is short, one is long; do not defend them equally.'},
+ {name:'Silent Ionosphere', s:'An ion storm blots out every signal. Only two giant boulders and a silent wreck are left in the canyon.\nThe road winds between the boulders; the rock top by the entrance is high ground.\nSmall Sea Demons come in packs: do not let them live long enough to transform.'},
+ {name:'Winding Star-River', s:'Two dry river valleys join into one, then swing halfway around a great crater.\nGuarding the entrances splits your guns; guarding the junction means double the pressure. The peak in the crater is high ground and watches the bend after the junction.\nThe Doctor Monster heals its friends from inside the pack. Shoot it first.'},
+ {name:'Molten Core', s:'Lava lakes cover the core, and the road coils tighter and tighter around them, straight to the station.\nThere are two patches of high ground on the inner ring, and an ore vein by the gate.\nThe Mountain Lord is walking down the spiral.'},
+ {name:'Echo Gallery', s:'An ancient ship lies broken in two, leaving two corridors between the halves:\nthe upper one is whole and winding, the lower one is a shortcut torn open by the crash. Rainbow Giants love shortcuts.\nA clue in the wreck points deeper into the void.'},
+ {name:'Gloomstar Belt', s:'On an ice field no light can reach, the road draws a figure eight and crosses itself on a bridge.\nThe crossing has road on every side, so the fire is thickest there. The ore vein by the crystals halves your ammo bill.'},
+ {name:'Meteor Corridor',s:'A meteor storm cut the supply line; the road now winds between giant boulders.\nOnly seven patches of flat ground remain, two of them on top of meteorites with a long view.'},
+ {name:'Forbidden Ring', s:'A zone the Guild marked off-limits. The road forks before an ice lake: the outer ring is long, the inner line is short and dangerous.\nThe rock shelf south of the lake is high ground.\nThe Fire Dragon arrives: it does not fear fire, but it hates frost towers.'},
+ {name:'Void Rift', s:'Space tears open here; the rift pulses open and shut, a wormhole.\nWhile open, the swarm slips from its mouth to its exit and skips half the defence. Hold the exit!\nAcross the methane lake a Spaceship appears in the sky for the first time: cannons and troops cannot reach it.'},
+ {name:'Red Giant Orbit', s:'A dying red giant lights a great circular orbit, and a wormhole cuts across its centre.\nThe crater at the centre and the boulder to the east are both high ground.\nThe Void Sovereign leads this one in person.'},
+ {name:'Frostlight Halo', s:'Beneath the frozen star-ring lie two ice lakes, and the road loops once around each.\nEach loop has a wormhole shortcut, and the two wormholes open in turn.\nThe Sea Demon throws spikes at your troops from far away.'},
+ {name:'Ion Storm', s:'In the ion storm two roads twist together like a braid, but their strides do not match.\nThe crossings are the ground worth fighting for.\nThe Rock Zombie is slow, kills a trooper with one swing, and costs five lives if it gets through.'},
+ {name:'Black Hole Frontier', s:'Gravity’s edge devours all. Near it time slows: the swarm crawls, and so do the guns.\nGravity tides drag the swarm back. There are only ten places to build, and long-range towers outside the ring are the best deal.\nBlades and bullets cannot hurt the Slime Monster; only magic can.'},
+ {name:'Relic Galaxy', s:'Among the ruins of an annihilated civilisation lies an even older wreck.\nA wormhole’s exit opens beside a black hole: whatever comes through is dragged into slow time, the perfect ambush.\nThe Three-Head Ghost leaves lava wherever it walks.'},
+ {name:'Twin Star Trap', s:'Two black holes circle each other. Each road loops around one of them, one wide, one tight, and they cross once on the way.\nThe gap between the black holes reaches both roads.\nThe Final Gate is in sight.'},
+ {name:'The Final Gate', s:'The Void Overlord broods beyond the Final Gate. The two entrances are linked by wormholes, and a black hole guards the gate.\nThere is high ground on top of the boulder, and the last spiral is the last line of defence.\nThis is the final hunt, for the lights of every colony.'},
+ {name:'Aurora Dome', s:'With the Overlord fallen, the aurora lights the ice field for the first time.\nWhat is left of the swarm follows a road that coils like a spring. Pads between the coils can hit three or four stretches of road.'},
+ {name:'Aurora Maze', s:'The switchback maze under the aurora has two entrances, one on the left and one at the bottom.\nThe two columns join before the narrow lane. The ice lake and the crystals are the only landmarks in the maze.'},
+ {name:'Aurora Bastion', s:'Three columns of stragglers converge on the central bastion from the left, the top and the bottom.\nThe bottom one takes a detour and arrives last. The high ground before the bastion is the most important spot on the map.'},
+ {name:'Abyssal Echo I', s:'On the arms of a two-armed galaxy the road spirals into the centre and out again along the other arm.\nThree pairs of wormholes open in turn between neighbouring arms.'},
+ {name:'Abyssal Echo II', s:'One loop of the figure eight wraps a black hole. Pads inside it look good, but towers slow down there too.\nBlades and bullets cannot hurt the Wood Monster; only magic and fire can.'},
+ {name:'Abyssal Echo III', s:'Two channels, one straight and one winding, and wormholes that throw enemies from one to the other.\nDo not think one side is safe: a moment later they are on the other.'},
+ {name:'Endgate I', s:'Outside the Endgate, two black holes squeeze a snaking road, with a wormhole in between.\nThe high ground on the northern boulder lies outside the slow-time rings.'},
+ {name:'Endgate II', s:'Three entrances circle the central black hole, then charge the gate on the right together.\nThe southern road is the longest. The Rock Zombies are back; do not let them reach the end.'},
+ {name:'Endgate III', s:'The last mission: forks, wormholes and black holes, all at once.\nThe two roads, one above and one below, are not mirror images. Hold here, and the stars will finally be quiet.'},
 ];
 MAPS.forEach((m,i)=>{ if(SAGA[i]){ m.name=SAGA[i].name; m.story=SAGA[i].s;
   if(SAGA_EN[i]){ m.nameEn=SAGA_EN[i].name; m.storyEn=SAGA_EN[i].s; } } });
@@ -984,22 +1042,22 @@ const CODEX={
       intro:'沼泽怪：从沼泽水里爬出来的三节甲壳怪。',
       origin:'Charlie 设计。上黄下绿的身体是常年泡在沼泽里留下的"水位线"。',
       habits:'用前腿末端的触手拍打拦路的士兵；被打倒后会沉回沼泽，只剩一串气泡。',
-      traits:['Charlie 原创角色','解锁条件：通关 3 关','血厚、移速中等','触手近战'] },
+      traits:['Charlie 原创角色','第 1 关就会出现','血厚、移速中等','触手近战'] },
     rainbow:{
       intro:'彩虹巨人：背着一座彩色尖峰王冠的螃蟹形巨怪，六条长臂。',
       origin:'Charlie 设计。彩虹斜纹的身体上长着三张尖牙嘴，比一个人高出好几倍。',
       habits:'横着小碎步跑得飞快，用带钳子和黄色拳头的长臂砸向拦路的士兵。',
-      traits:['Charlie 原创角色','解锁条件：通关 6 关','速度极快、攻击极高','血量中等、护甲低'] },
+      traits:['Charlie 原创角色','第 1 关就会出现','速度极快、攻击极高','血量中等、护甲低'] },
     clown:{
       intro:'小丑怪：披着黑色翅膀披风的条纹圆球，一半时间在天上飞。',
       origin:'Charlie 设计。红黄条纹的身体下面是一张白色小丑面具，翅膀上沿缀着一排黄蓝绒球。',
       habits:'每次最多飞三四秒就得落地歇一会儿；飞着的时候只有能打空中的塔打得到，落地时才能被士兵拦住。用翅膀尖的爪手打上勾拳。',
-      traits:['Charlie 原创角色','解锁条件：通关 5 关','一半时间在飞 · 起飞能挣脱拦截','血少、跑得快、上勾拳伤害高','漏过去扣 2 条命'] },
+      traits:['Charlie 原创角色','解锁条件：通关 1 关','一半时间在飞 · 起飞能挣脱拦截','血少、跑得快、上勾拳伤害高','漏过去扣 2 条命'] },
     doctor:{
       intro:'怪物博士：戴眼镜、背着蓝绿色药箱的疯狂医生，左手拿刀，右手拿扳手。',
       origin:'Charlie 设计。白大褂身体又长又横，脸上蒙着布，胸前挂着「Dr Monster」名牌。',
       habits:'从背包右上方的血量管喷出小球，很快地给附近受伤的怪物博士或机器人加血；不能给自己加，但两个博士会互相加。左边的攻击管会朝附近的士兵射紫色小球，刀用来砍士兵，扳手用来修机器人。',
-      traits:['Charlie 原创角色','解锁条件：通关 7 关','给附近的博士和机器人加血','优先打掉它'] },
+      traits:['Charlie 原创角色','解锁条件：通关 4 关','给附近的博士和机器人加血','优先打掉它'] },
     tb37:{
       intro:'TB-37 机器人：长着小丑脸的方形黑色大机器人，护甲无限。',
       origin:'Charlie 设计。灰色肩箱上有三个螺孔，手臂外侧一排红色弯刺，脚下总在滴黑色毒液。',
@@ -1049,7 +1107,7 @@ const CODEX={
       intro:'小海魔：蓝色圆顶头上长着一圈黑刺，下面是红色的小触手。',
       origin:'Charlie 设计。它和海之魔是一家。',
       habits:'抓住一个士兵后 2 秒，就会和那个士兵一起变成一只海之魔！在这 2 秒里把它打死，它就变不成了。',
-      traits:['Charlie 原创角色','解锁条件：通关 5 关','抓住士兵 2 秒后变成海之魔','血很少，快点打死它'] },
+      traits:['Charlie 原创角色','解锁条件：通关 2 关','抓住士兵 2 秒后变成海之魔','血很少，快点打死它'] },
     seaD:{
       intro:'海之魔：蓝色的高头、一对大羊角、六只眼睛和一张满是尖牙的大嘴，下面是一团带刺的红触手。',
       origin:'Charlie 设计。小海魔抓住士兵后会变成它；它也能在陆地上走。',
@@ -1130,19 +1188,19 @@ const CODEX_EN={
     swamp:{ intro:'Swamp Troll: a three-shelled creature that crawls out of the swamp.',
       origin:'Designed by Charlie. Its yellow-top, green-bottom body is a "waterline" from living half-submerged.',
       habits:'Slaps blocking soldiers with the tentacles on its front legs; when beaten it sinks back into the swamp in a trail of bubbles.',
-      traits:['Original character by Charlie','Unlocks after 3 missions','Tough · medium speed','Tentacle melee'] },
+      traits:['Original character by Charlie','Appears from mission 1','Tough · medium speed','Tentacle melee'] },
     rainbow:{ intro:'Rainbow Giant: a crab-like giant carrying a crown of rainbow spikes, with six long arms.',
       origin:'Designed by Charlie. Its rainbow-striped body has three toothy mouths, and it towers over a person several times.',
       habits:'Scuttles sideways at great speed and smashes blocking soldiers with its pincers and yellow fists.',
-      traits:['Original character by Charlie','Unlocks after 6 missions','Very fast · very high attack','Medium HP · low armour'] },
+      traits:['Original character by Charlie','Appears from mission 1','Very fast · very high attack','Medium HP · low armour'] },
     clown:{ intro:'Clown-man: a striped ball in a black winged cape that spends half its time in the air.',
       origin:'Designed by Charlie. Under the red-and-yellow stripes is a white clown mask, and the top of each wing is trimmed with yellow and blue pompoms.',
       habits:'It can only fly for three or four seconds before landing for a rest. While airborne only anti-air towers can hit it; soldiers can block it only on the ground. Attacks with uppercuts from the claws on its wing tips.',
-      traits:['Original character by Charlie','Unlocks after 5 missions','Flies half the time · breaks free when it takes off','Low HP · fast · hard uppercut','Costs 2 lives if it gets through'] },
+      traits:['Original character by Charlie','Unlocks after 1 mission','Flies half the time · breaks free when it takes off','Low HP · fast · hard uppercut','Costs 2 lives if it gets through'] },
     doctor:{ intro:'Doctor Monster: a mad doctor in glasses with a teal medicine pack, a knife in one hand and a wrench in the other.',
       origin:'Designed by Charlie. Its lab-coat body is long and sideways, its face is half covered by a cloth, and it wears a «Dr Monster» name tag.',
       habits:'Shoots little balls from the health tube at the top right of its pack, quickly healing nearby Doctor Monsters and robots. It cannot heal itself, but two doctors will heal each other. The tube on the left shoots purple bolts at nearby soldiers, the knife is for close fighting, and the wrench is for fixing robots.',
-      traits:['Original character by Charlie','Unlocks after 7 missions','Heals nearby doctors and robots','Take it out first'] },
+      traits:['Original character by Charlie','Unlocks after 4 missions','Heals nearby doctors and robots','Take it out first'] },
     tb37:{ intro:'TB-37 Robot: a big, boxy black robot with a clown face and infinite armour.',
       origin:'Designed by Charlie. Its grey shoulder boxes have three bolt holes, red hooked spikes run down its arms, and black poison is always dripping beneath it.',
       habits:'Arrows, cannonballs, fire and soldiers cannot hurt it; only magic gets through. It walks very slowly, leaves puddles of poison and spits poison at nearby soldiers. Soldiers cannot damage it, but they can still hold it back.',
@@ -1182,7 +1240,7 @@ const CODEX_EN={
     seaS:{ intro:'Small Sea Demon: a little spiky blue dome with red tentacles underneath.',
       origin:'Designed by Charlie. It is family with the Demon of the Seas.',
       habits:'Two seconds after it catches a soldier, it and the soldier turn into a Demon of the Seas! Kill it within those two seconds and the change never happens.',
-      traits:['Original character by Charlie','Unlocks after 5 missions','Turns into a Demon of the Seas 2 s after catching a soldier','Very low HP: kill it fast'] },
+      traits:['Original character by Charlie','Unlocks after 2 missions','Turns into a Demon of the Seas 2 s after catching a soldier','Very low HP: kill it fast'] },
     seaD:{ intro:'Demon of the Seas: a tall blue head with ram horns, six eyes and a huge toothy mouth, on a mass of spiky red tentacles.',
       origin:'Designed by Charlie. A Small Sea Demon becomes one after catching a soldier, and it walks on land too.',
       habits:'It throws the spikes from its tentacles at soldiers further away; the spikes grow back afterwards. Up close it lashes with its tentacles.',
@@ -1253,7 +1311,13 @@ function padBlocked(M,x,y){
   if(M.worms.some(w=>dist(x,y,w.ax,w.ay)<42||dist(x,y,w.bx,w.by)<42)) return true;
   return M.routes.some(r=>{ const e=r[r.length-1]; return dist(x,y,e[0],e[1])<62; });
 }
+// 塔位类型：高地（射程加成）、矿脉（弹药 / 修理半价）
+const PAD_HIGH=1.25, PAD_ORE=0.5;
+const PAD_INFO={ high:{icon:'⛰', zh:'高地：射程 +25%', en:'High ground: range +25%'},
+                 ore: {icon:'💎', zh:'矿脉：弹药和修理半价', en:'Ore vein: ammo & repairs half price'} };
 function tacticalPads(M,seed){
+  // 手工布置的塔位（[x, y, 类型, 高地半径]）：直接用，不走算法
+  if(M.padList) return M.padList.map(p=>({x:p[0],y:p[1],type:p[2]||null,r:p[3],tower:null}));
   const routes=M.routes, rnd=mulberry32(((seed|0)+1)*99991);
   const total=routes.reduce((s,r)=>s+pathLen(r),0);
   const N=M.padN || Math.max(9,Math.min(15,Math.round(total/230)));
@@ -1791,8 +1855,8 @@ class Enemy{
       // 召唤与穿越：即使正被士兵拦住也能发动
       this.sumT-=dt;
       if(this.sumT<=0){ this.sumT=7;
-        const kinds=['grunt','runner','grunt'];
-        for(let i=0;i<3;i++){ const e=new Enemy(kinds[i], this.hpMul||1);
+        const kinds=['rainbow'];                                  // 原来召唤小兵和奔行者，现在召唤一只彩虹巨人
+        for(let i=0;i<kinds.length;i++){ const e=new Enemy(kinds[i], this.hpMul||1);
           e.route=this.route; e.dist=Math.max(0,this.dist-18-i*10); G.pendingEnemies.push(e); }
         flash(LANG==='en'?'⚠ The Overlord summons help!':'⚠ 魔王召唤了帮手！');
       }
@@ -1855,6 +1919,99 @@ function hurtSoldier(s,d){ if(s.dead) return; s.hp-=d;
 function timeDil(x,y,k){ let f=1;
   if(G && G.holes) for(const h of G.holes){ const d=dist(x,y,h.x,h.y); if(d<h.r) f=Math.min(f,1-k*(1-d/h.r)); }
   return f; }
+/* ---------- 主动技能：轨道轰炸 / 空投援兵（只有冷却，不花金币） ---------- */
+const SKILLS={
+  strike:{ cd:35, r:64, dmg:120, delay:0.7, slow:0.5, slowT:1.5, icon:'☄', zh:'轨道轰炸', en:'Orbital Strike', key:'1',
+           tipZh:'点地图选落点：范围伤害（无视护甲，能打飞行）', tipEn:'Tap the map: area damage (ignores armor, hits flyers)' },
+  squad: { cd:25, n:2, hp:90, dmg:16, life:18, range:70, icon:'🪂', zh:'空投援兵', en:'Drop Squad', key:'2',
+           tipZh:'点道路：空投 2 名援兵拦截敌人，坚持 18 秒', tipEn:'Tap a road: drop 2 troopers who block enemies for 18s' },
+};
+const skillScale=()=>1+0.06*Math.min(G.mi,17);          // 关卡越靠后，技能跟着敌人血量一起变强
+function armSkill(k){
+  if(!G||G.phase==='done'||paused) return;
+  const EN=LANG==='en';
+  if(G.aim===k){ G.aim=null; return; }
+  if(!G.started){ sfx('deny'); flash(EN?'Launch the first wave first':'先开始第一波'); return; }
+  if(G.skillCD[k]>0){ sfx('deny'); flash(EN?`Ready in ${Math.ceil(G.skillCD[k])}s`:`还要 ${Math.ceil(G.skillCD[k])} 秒`); return; }
+  G.aim=k; rallySetFor=null; selectedTower=null; closeBuildMenu(); renderSel();
+  flash(EN?SKILLS[k].tipEn:SKILLS[k].tipZh);
+}
+// 离 (x,y) 最近的道路点
+function nearestRoad(x,y){ let bd=1e9,bx=x,by=y;
+  for(const rt of G.routes){ const tot=pathLen(rt);
+    for(let d=0;d<tot;d+=10){ const p=pointAt(rt,d), dd=dist(p.x,p.y,x,y); if(dd<bd){bd=dd;bx=p.x;by=p.y;} } }
+  return {x:bx,y:by,d:bd}; }
+function castSkill(k,x,y){
+  const K=SKILLS[k]; G.aim=null; G.skillCD[k]=K.cd;
+  if(k==='strike'){ G.strikes.push({x,y,t:K.delay}); sfx('wave'); }
+  else { const p=nearestRoad(x,y), sc=skillScale();
+    const q=Object.create(Tower.prototype);
+    Object.assign(q,{ temp:true, key:'barracks', def:TOWERS.barracks, x:p.x, y:p.y, tier:3, perks:{}, kick:0, dil:1, life:K.life,
+      S:{range:K.range, count:K.n, sHp:Math.round(K.hp*sc), sDmg:Math.round(K.dmg*sc), wpMax:1e9, repair:0, armor:2},
+      wp:1e9, soldiers:[], respawn:[], rally:{x:p.x,y:p.y} });
+    for(let i=0;i<K.n;i++){ const s=new Soldier(q); s.x=p.x+(i-(K.n-1)/2)*16; s.y=p.y; q.soldiers.push(s); }
+    G.towers.push(q); sfx('deploy');
+    if(window.Fx){ Fx.build(p.x,p.y); Fx.text(p.x,p.y-24,LANG==='en'?'Squad down!':'援兵到！','140,220,255'); } }
+}
+function updateSkills(dt){
+  for(const k in G.skillCD) if(G.skillCD[k]>0) G.skillCD[k]=Math.max(0,G.skillCD[k]-dt);
+  // 轨道轰炸：延迟落地
+  for(const b of G.strikes){ b.t-=dt; if(b.t>0||b.done) continue; b.done=true;
+    const K=SKILLS.strike, d=K.dmg*skillScale();
+    for(const e of G.enemies){ if(e.dead||e.leaked||e.x===undefined) continue;
+      const dd=dist(b.x,b.y,e.x,e.y); if(dd>K.r+e.r*0.5) continue;
+      e.hp-=d*(dd<K.r*0.5?1:0.7); e.hitT=0.15; e.slowF=Math.min(e.slowF,K.slow); e.slowT=Math.max(e.slowT,K.slowT);
+      if(e.hp<=0){ e.dead=true; if(e.blocker){ if(e.blocker.target===e) e.blocker.target=null; e.blocker=null; } } }
+    if(window.Fx){ Fx.explosion(b.x,b.y,K.r*0.8,true); Fx.shake(7); Fx.screenFlash('255,220,160',0.18); }
+    sfx('fireboom',{x:b.x,big:true}); }
+  G.strikes=G.strikes.filter(b=>!b.done);
+  // 援兵：到时间或全部阵亡就撤走（不重生）
+  for(const q of G.towers){ if(!q.temp) continue; q.life-=dt; q.respawn.length=0;
+    if(q.life<=0 || q.soldiers.length===0){ q.gone=true;
+      for(const s of q.soldiers){ if(s.target){ if(s.target.blocker===s) s.target.blocker=null; s.target=null; }
+        if(window.Fx) Fx.sell(s.x,s.y); } } }
+  if(G.towers.some(q=>q.gone)) G.towers=G.towers.filter(q=>!q.gone);
+}
+function updateSkillUI(){
+  if(!G) return; const EN=LANG==='en';
+  for(const [id,k] of [['skStrike','strike'],['skSquad','squad']]){ const b=$(id), K=SKILLS[k], cd=G.skillCD[k];
+    const lbl=`${K.icon} ${EN?K.en:K.zh}<small>${cd>0?Math.ceil(cd)+'s':(G.aim===k?(EN?'tap the map…':'点地图…'):(EN?'Ready':'就绪')+' ['+K.key+']')}</small>`;
+    if(b._l!==lbl){ b._l=lbl; b.querySelector('.lb').innerHTML=lbl; }
+    b.classList.toggle('cd',cd>0||!G.started); b.classList.toggle('armed',G.aim===k);
+    b.querySelector('.cdm').style.height=(cd/K.cd*100)+'%'; }
+}
+/* ---------- 下一波预告：侧栏列出敌人种类和数量；入口的徽标显示倒计时，点它 = 提前开波 ---------- */
+let _nwKey='';
+function updateNextWave(){
+  const el=$('nextWave'); if(!G||!el) return;
+  const key=G.mi+':'+G.waveIdx+':'+G.totalWaves+':'+LANG; if(key===_nwKey) return; _nwKey=key;
+  const EN=LANG==='en', w=G.M.waves[G.waveIdx];
+  if(!w){ el.style.display='none'; return; }
+  el.style.display=''; el.innerHTML=`<div class="nwT">${EN?'Next: Wave '+(G.waveIdx+1):'下一波（第 '+(G.waveIdx+1)+' 波）'}</div><div class="nwL"></div>`;
+  const L=el.querySelector('.nwL'), sum={};
+  for(const g of w.groups) sum[g.t]=(sum[g.t]||0)+g.n;
+  for(const k in sum){ const e=ENEMIES[k], d=document.createElement('div'); d.className='nwI'; d.title=nmEnemy(k);
+    const c=hiCanvas(30), g=c.getContext('2d'); g.translate(15,17);
+    try{ enemyArt(g,{type:k,r:Math.min(11,e.r*0.7),def:e,blocker:null}); }catch(err){}
+    d.appendChild(c); d.appendChild(document.createTextNode('×'+sum[k])); L.appendChild(d); }
+}
+// 入口徽标的位置：贴着入口裂隙，夹在画布里面
+function waveBadges(){
+  if(G._badges) return G._badges;
+  return G._badges=routeEnds().starts.map(s=>({ x:Math.max(24,Math.min(GW-24,s.x+Math.cos(s.ang)*22)), y:Math.max(24,Math.min(GH-24,s.y+Math.sin(s.ang)*22)) }));
+}
+function drawWaveBadges(T){
+  if(G.waveIdx>=G.totalWaves) return;
+  const lock=earlyLockLeft()>0, frac=G.started?Math.max(0,Math.min(1,(G.nextWaveAt-G.clock)/WAVE_INTERVAL)):1;
+  const urgent=G.started && G.nextWaveAt-G.clock<5;
+  for(const b of waveBadges()){ const R=15+((!G.started||urgent)?Math.sin(T*6)*1.5:0);
+    ctx.save(); ctx.translate(b.x,b.y); ctx.globalAlpha=lock?0.55:1;
+    ctx.fillStyle='rgba(30,14,20,.9)'; ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.stroke();
+    ctx.strokeStyle=urgent?'#ff6b6b':'#f5c451'; ctx.beginPath(); ctx.arc(0,0,R,-Math.PI/2,-Math.PI/2+6.283*frac); ctx.stroke();
+    ctx.fillStyle='#ffd9d9'; ctx.font='bold 14px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(G.waveIdx+1,0,1); ctx.restore(); }
+}
 class Tower{
   constructor(key,pad){ this.key=key; this.def=TOWERS[key]; this.pad=pad; this.x=pad.x; this.y=pad.y;
     this.tier=1; this.cool=0; this.ang=-0.75; this.perks={}; pad.tower=this; this._apply();
@@ -1863,7 +2020,12 @@ class Tower{
     if(this.kind==='weapon'){ this.wp=this.S.wpMax; this.soldiers=[]; this.respawn=[];
       this.rally=this._rally(); for(let i=0;i<this.S.count;i++) this.soldiers.push(new Soldier(this)); sfx('deploy'); } }
   get kind(){ return this.def.kind; }
-  _apply(){ this.S=this.def.tiers[this.tier-1]; }
+  // 某一级的属性（算上塔位类型的加成）
+  statsAt(tier){ const b=this.def.tiers[tier-1], ty=this.pad&&this.pad.type;
+    if(ty==='high') return {...b, range:Math.round(b.range*PAD_HIGH)};
+    if(ty==='ore')  return this.def.kind==='ammo' ? {...b, ammoCost:b.ammoCost*PAD_ORE} : {...b, repair:b.repair*PAD_ORE};
+    return b; }
+  _apply(){ this.S=this.statsAt(this.tier); }
   hasPerk(k){ return !!this.perks[k]; }
   _rally(){ // 离塔最近的「任意路线」上的点
     let bd=1e9,bx=this.x,by=this.y;
@@ -1998,9 +2160,10 @@ function startGame(mi){
       clock:0, nextWaveAt:Infinity, spawnList:[],
       mines:mineCount(), waveIdx:0, totalWaves:M.waves.length, _ri:0,
       enemies:[], corpses:[], pendingEnemies:[], towers:[], shots:[], zones:[], poison:[], globs:[], heals:[], phase:'prep', spawnQ:[], spawnT:0,
+      skillCD:{strike:0,squad:0}, strikes:[], aim:null,
       running:true, started:false, autoIn:0, stars:sp.stars, planets:sp.planets, theme:sp.theme };
   // 写实太空背景（含道路），开局渲染一次缓存；失败则退回旧的简单背景
-  if(window.Backdrop){ try{ G.bg=Backdrop.render({ theme:sp.theme, surface:M.surface, seed:mi*977+13, routes:M.routes, pads:G.pads, holes:M.holes, W:GW, H:GH, res:RES }); }
+  if(window.Backdrop){ try{ G.bg=Backdrop.render({ theme:sp.theme, surface:M.surface, seed:mi*977+13, routes:M.routes, pads:G.pads, holes:M.holes, marks:M.marks||[], spread:M.spread||1, W:GW, H:GH, res:RES }); }
     catch(err){ console.warn('backdrop failed',err); G.bg=null; } }
   G.worms=M.worms.map(w=>({...w,isOpen:false}));
   G.holes=M.holes.map(h=>({...h,tide:10,pulse:0}));
@@ -2079,7 +2242,7 @@ function endGame(win){
 let last=performance.now();
 function loop(now){ let dt=(now-last)/1000; last=now; dt=Math.min(dt,0.05);
   if(G&&G.running&&!paused&&G.phase!=='done'){ for(let s=0;s<speed;s++) step(dt); }
-  draw(); updateSelLive(); refreshBuildMenu();
+  draw(); updateSelLive(); refreshBuildMenu(); updateSkillUI(); updateNextWave();
   if(window.Music) Music.setIntensity(musicIntensity());
   requestAnimationFrame(loop); }
 // 建造菜单随金币变化实时刷新「可建/不可建」
@@ -2141,6 +2304,7 @@ function step(dt){
   updatePhenomena(dt);
   if(G.pendingEnemies.length){ for(const e of G.pendingEnemies) G.enemies.push(e); G.pendingEnemies.length=0; }
   for(const t of G.towers) t.update(dt);
+  updateSkills(dt);
   for(const s of G.shots) s.update(dt);
   // 燃烧地带（燃油弹特性）
   for(const z of G.zones){ z.life-=dt;
@@ -2236,6 +2400,17 @@ function draw(){
   drawPhenomena(T);
   // 建造位
   for(const p of G.pads){
+    if(p.type==='high'){                                     // 高地：金色虚线圈 + 上箭头
+      ctx.save(); ctx.strokeStyle='rgba(245,196,81,.85)'; ctx.lineWidth=2; ctx.setLineDash([5,5]); ctx.lineDashOffset=-T*6;
+      ctx.beginPath(); ctx.arc(p.x,p.y,PAD_R+7,0,7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle='#f5c451'; for(const dx of [-5,5]){ ctx.beginPath(); ctx.moveTo(p.x+dx,p.y-PAD_R-17); ctx.lineTo(p.x+dx-4.5,p.y-PAD_R-10); ctx.lineTo(p.x+dx+4.5,p.y-PAD_R-10); ctx.closePath(); ctx.fill(); }
+      ctx.restore(); }
+    else if(p.type==='ore'){                                 // 矿脉：一圈发光的晶体
+      ctx.save(); const gl=0.55+0.25*Math.sin(T*2.2+p.x);
+      for(let i=0;i<5;i++){ const a=i*1.256+0.5+p.y, rr=PAD_R+8+(i%2)*4, cx=p.x+Math.cos(a)*rr, cy=p.y+Math.sin(a)*rr*0.9, hh=9+(i%3)*3;
+        ctx.fillStyle=`rgba(110,225,255,${gl})`; ctx.strokeStyle='rgba(20,60,80,.9)'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(cx,cy-hh); ctx.lineTo(cx+4.5,cy); ctx.lineTo(cx,cy+3.5); ctx.lineTo(cx-4.5,cy); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      ctx.restore(); }
     if(p.tower) continue;
     const hov = (selectedBuild && dist(mouse.x,mouse.y,p.x,p.y)<PAD_R) || G._buildPad===p;
     ctx.fillStyle = hov? 'rgba(95,174,95,.45)' : 'rgba(150,170,195,.2)';
@@ -2250,7 +2425,7 @@ function draw(){
       ctx.arc(np.x,np.y,TOWERS[selectedBuild].tiers[0].range,0,7); ctx.stroke(); }
   }
   // 塔
-  for(const t of G.towers){
+  for(const t of G.towers){ if(t.temp) continue;
     if(t===selectedTower){ ctx.beginPath(); ctx.fillStyle='rgba(245,196,81,.07)';
       ctx.arc(t.x,t.y,t.S.range,0,7); ctx.fill(); ctx.strokeStyle='rgba(245,196,81,.4)'; ctx.stroke(); }
     const empty = t.kind==='ammo' && t.ammo<=0;
@@ -2296,7 +2471,7 @@ function draw(){
     ctx.restore(); }
   // 士兵
   for(const t of G.towers){ if(t.kind!=='weapon') continue;
-    for(const s of t.soldiers){ ctx.fillStyle='#d8c98a'; ctx.strokeStyle='#10151c'; ctx.lineWidth=1.5;
+    for(const s of t.soldiers){ ctx.fillStyle=t.temp?'#7fd0ff':'#d8c98a'; ctx.strokeStyle='#10151c'; ctx.lineWidth=1.5;
       ctx.beginPath(); ctx.arc(s.x,s.y,6,0,7); ctx.fill(); ctx.stroke();
       ctx.fillStyle='#000'; ctx.fillRect(s.x-7,s.y-11,14,2.5);
       ctx.fillStyle='#5fae5f'; ctx.fillRect(s.x-7,s.y-11,14*Math.max(0,s.hp/s.maxhp),2.5); } }
@@ -2336,6 +2511,17 @@ function draw(){
     ctx.fillStyle='#000'; ctx.fillRect(hx,hy,w,3);
     ctx.fillStyle=e.hp/e.maxhp>.4?'#5fae5f':'#d66'; ctx.fillRect(hx,hy,w*Math.max(0,e.hp/e.maxhp),3); }
   if(window.Fx) Fx.draw(ctx,GW,GH);
+  drawWaveBadges(T);
+  // 轨道轰炸：落点预警圈 + 从天而降的光束
+  for(const b of G.strikes){ const K=SKILLS.strike, k=1-Math.max(0,b.t)/K.delay;
+    ctx.strokeStyle='rgba(255,170,90,.9)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(b.x,b.y,K.r*(1.3-0.3*k),0,7); ctx.stroke();
+    ctx.strokeStyle='rgba(255,230,180,'+(0.3+0.6*k)+')'; ctx.lineWidth=2+5*k; ctx.beginPath(); ctx.moveTo(b.x+90*(1-k),b.y-620*(1-k)-8); ctx.lineTo(b.x+90*(1-k)+14,b.y-620*(1-k)-100); ctx.stroke(); }
+  // 技能瞄准圈
+  if(G.aim && mouse.x>=0){ const st=G.aim==='strike', p=st?mouse:nearestRoad(mouse.x,mouse.y), R=st?SKILLS.strike.r:SKILLS.squad.range;
+    ctx.save(); ctx.setLineDash([7,6]); ctx.lineDashOffset=-T*14; ctx.lineWidth=2;
+    ctx.strokeStyle=st?'rgba(255,170,90,.95)':'rgba(127,208,255,.95)'; ctx.fillStyle=st?'rgba(255,150,60,.12)':'rgba(127,208,255,.10)';
+    ctx.beginPath(); ctx.arc(p.x,p.y,R,0,7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(p.x-7,p.y); ctx.lineTo(p.x+7,p.y); ctx.moveTo(p.x,p.y-7); ctx.lineTo(p.x,p.y+7); ctx.stroke(); ctx.restore(); }
   // 角落矿石指示
   ctx.fillStyle='rgba(20,26,34,.82)'; ctx.strokeStyle='#344256'; ctx.lineWidth=1;
   roundRect(12,GH-44,176,32,8); ctx.fill(); ctx.stroke();
@@ -2484,6 +2670,12 @@ function refillTower(tw){
 function handleTap(mx,my){
   if(!G||G.phase==='done') return;
   closeBuildMenu();
+  if(G.aim){ castSkill(G.aim,mx,my); return; }
+  // 入口的波次徽标：点它 = 开始 / 提前下一波
+  if(!rallySetFor && G.waveIdx<G.totalWaves) for(const b of waveBadges()) if(dist(mx,my,b.x,b.y)<=22){
+    if(earlyLockLeft()>0){ sfx('deny'); flash(t('waveLocked').replace('{n}',G.waveIdx+1).replace('{s}',Math.ceil(earlyLockLeft()))); }
+    else launchWave(true);
+    return; }
   // 设置兵营集结点：点地图放置（限制在塔射程内）
   if(rallySetFor){ const t=rallySetFor; let dx=mx-t.x, dy=my-t.y;
     if(Math.hypot(dx,dy)<PAD_R){ rallySetFor=null; selectedTower=t; flash(LANG==='en'?'Cancelled':'已取消'); renderSel(); return; }
@@ -2493,7 +2685,7 @@ function handleTap(mx,my){
     rallySetFor=null; flash(LANG==='en'?'Rally point set':'集结点已设定'); renderSel(); return; }
   const TOL=TAP_R;
   // 已建的塔优先（点它=升级面板）
-  let pick=null,bt=TOL; for(const t of G.towers){ const d=dist(mx,my,t.x,t.y); if(d<bt){bt=d;pick=t;} }
+  let pick=null,bt=TOL; for(const t of G.towers){ if(t.temp) continue; const d=dist(mx,my,t.x,t.y); if(d<bt){bt=d;pick=t;} }
   if(pick){ const now=performance.now();
     if(pick===_tapTower && now-_tapAt<380){ _tapTower=null; refillTower(pick); selectedTower=pick; renderSel(); return; }  // 双击：补满
     _tapTower=pick; _tapAt=now;
@@ -2509,6 +2701,7 @@ function hiCanvas(n){ const c=document.createElement('canvas'); c.width=c.height
   c.style.width=c.style.height=n+'px'; c.getContext('2d').scale(2,2); return c; }
 function openBuildMenu(pad){
   const el=$('buildMenu'); el.innerHTML=''; G._buildPad=pad;
+  if(PAD_INFO[pad.type]){ const I=PAD_INFO[pad.type]; flash(I.icon+' '+(LANG==='en'?I.en:I.zh)); }
   for(const k of TKEYS){ const d=TOWERS[k], aff=G.gold>=d.cost;
     const b=document.createElement('div'); b.className='bm'+(aff?'':' dis');
     const ic=hiCanvas(34), g=ic.getContext('2d'); g.translate(17,17); towerArt(g,k,1,12,d.color,false);
@@ -2562,7 +2755,7 @@ const HOVER_MQ=matchMedia('(hover: hover) and (pointer: fine)');
 const canHover=()=>HOVER_MQ.matches && !document.body.classList.contains('touch');
 let selArm=null, selPrev=null, previewRing=null, selFor=null;   // 触屏已选中待确认的按钮；正在预览的按钮；预览射程圈；它们属于哪座塔
 const perkCost=tw=>Math.round(tw.def.cost*2);
-function refillCost(tw){ const S=tw.S; return tw.kind==='ammo' ? (S.ammoMax-tw.ammo)*S.ammoCost : Math.ceil((S.wpMax-tw.wp)*S.repair); }
+function refillCost(tw){ const S=tw.S; return tw.kind==='ammo' ? Math.ceil((S.ammoMax-tw.ammo)*S.ammoCost) : Math.ceil((S.wpMax-tw.wp)*S.repair); }
 // 面板按钮：图标 + 文字 + 价格
 function actBtn(act,cls,icon,label,cost,extra){
   return `<button class="${cls}" data-act="${act}" ${extra||''}><span class="ig">${icon}</span><i class="lb">${label}</i><i class="ct">${cost}</i></button>`;
@@ -2588,7 +2781,7 @@ function actPreviewHTML(tw,act){
   const cost=(c,sign)=>`<div class="pvc${sign||G.gold>=c?'':' no'}">${sign?(EN?'You get ':'返还 ')+'+'+c:(EN?'Cost ':'花费 ')+c} ${G2}${!sign&&G.gold<c?(EN?' · not enough':' · 金币不足'):''}</div>`;
   const confirm=(!canHover() && selArm===act)?`<div class="pvk">${EN?'Tap again to confirm':'再点一次确认'}</div>`:'';
   if(act==='up'){
-    const N=tw.def.tiers[tw.tier], nt=tw.tier+1;
+    const N=tw.statsAt(tw.tier+1), nt=tw.tier+1;
     let h=`<div class="pvt">⬆ Lv${nt} ${nmTower(tw.key,nt)}${N.evo?' ✦':''}</div>`;
     if(tw.kind==='ammo'){
       h+=row(t('dmg'),S.dmg,N.dmg,N.dmg>S.dmg)+row(t('range'),Math.round(S.range),N.range,N.range>S.range)
@@ -2621,7 +2814,7 @@ function actPreviewHTML(tw,act){
 function showPreview(tw,act){
   const p=$('topPanel'); let pv=$('pvCard');
   if(!act){ selPrev=null; previewRing=null; if(pv) pv.remove(); p.querySelectorAll('.acts button').forEach(b=>b.classList.remove('armed')); return; }
-  selPrev=act; previewRing = act==='up' ? {tw, r:tw.def.tiers[tw.tier].range} : null;
+  selPrev=act; previewRing = act==='up' ? {tw, r:tw.statsAt(tw.tier+1).range} : null;
   if(!pv){ pv=document.createElement('div'); pv.id='pvCard'; p.appendChild(pv); }
   pv.innerHTML=actPreviewHTML(tw,act);
   const below=p.offsetTop+p.offsetHeight+pv.offsetHeight+10<=GH;
@@ -2653,6 +2846,7 @@ function renderSel(){
   const valid=a=>a && (a==='up' ? tw.tier<3 : a.startsWith('perk:') ? tw.tier>=3 : true);
   if(!valid(selArm)) selArm=null; if(!valid(selPrev)) selPrev=null;
   let body=`<button id="pClose">×</button><div style="font-size:14px;font-weight:bold;color:${d.color}">${nmTower(tw.key,tw.tier)} · Lv${tw.tier}${S.evo?' ✦':''}</div>`;
+  if(tw.pad&&PAD_INFO[tw.pad.type]){ const I=PAD_INFO[tw.pad.type]; body+=`<div style="font-size:14px;color:#f5c451">${I.icon} ${LANG==='en'?I.en:I.zh}</div>`; }
   if(tw.kind==='ammo'){
     body+=`<div class="stat">${t('dmg')} ${S.dmg} · ${t('range')} ${Math.round(S.range)}<br>${t('ammo')} <span id="liveAmmo">${Math.round(tw.ammo)}/${S.ammoMax}</span> · ${t('perShot')} ${S.ammoCost}${t('gold')}</div>
       <div class="bar"><i id="liveAmmoBar" style="width:${tw.ammo/S.ammoMax*100}%;background:${tw.ammo<=0?'#c14b4b':'#f5c451'}"></i></div>`;
@@ -2697,8 +2891,12 @@ function updateWaveBtn(){ const b=$('waveBtn'); if(!G) return;
   b.disabled=false;
   b.textContent=t('waveEarly').replace('{n}',G.waveIdx+1).replace('{s}',wait).replace('{g}',reward); }
 $('waveBtn').onclick=()=>launchWave(true);
+$('skStrike').onclick=()=>armSkill('strike');
+$('skSquad').onclick=()=>armSkill('squad');
+document.addEventListener('keydown',e=>{ if(!G||!G.running||e.repeat) return;
+  if(e.key==='1') armSkill('strike'); else if(e.key==='2') armSkill('squad'); else if(e.key==='Escape') G.aim=null; });
 $('supplyAll').onclick=()=>{ if(!G) return; let spent=0;
-  for(const t of G.towers){
+  for(const t of G.towers){ if(t.temp) continue;
     if(t.kind==='ammo'){ const need=t.S.ammoMax-t.ammo; if(need<=0)continue;
       const can=Math.min(need,Math.floor(G.gold/t.S.ammoCost)); if(can>0){t.ammo+=can; G.gold-=can*t.S.ammoCost; spent+=can*t.S.ammoCost;} }
     else { const need=t.S.wpMax-t.wp; if(need<=0)continue; const c=Math.ceil(need*t.S.repair);
